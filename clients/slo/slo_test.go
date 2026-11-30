@@ -81,10 +81,8 @@ func TestList(t *testing.T) {
   ]
 }`
 
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, http.MethodGet, request.Method)
-			require.Equal(t, "/platform/slo/v1/slos", request.URL.Path)
-
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/slo/v1/slos", func(writer http.ResponseWriter, request *http.Request) {
 			switch v := request.URL.Query().Get("page-key"); v {
 			case "":
 				writer.WriteHeader(http.StatusOK)
@@ -95,7 +93,8 @@ func TestList(t *testing.T) {
 			default:
 				require.Failf(t, "unexpected call", "unexpected call with page-key= %s", v)
 			}
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -132,10 +131,8 @@ func TestList(t *testing.T) {
   ]
 }`
 
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, http.MethodGet, request.Method)
-			require.Equal(t, "/platform/slo/v1/slos", request.URL.Path)
-
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/slo/v1/slos", func(writer http.ResponseWriter, request *http.Request) {
 			switch v := request.URL.Query().Get("page-key"); v {
 			case "":
 				writer.WriteHeader(http.StatusOK)
@@ -146,7 +143,8 @@ func TestList(t *testing.T) {
 			default:
 				require.Failf(t, "unexpected call", "unexpected call with page-key= %s", v)
 			}
-		}))
+		})
+		server := httptest.NewServer(mux)
 
 		url, _ := url.Parse(server.URL)
 		client := slo.NewClient(rest.NewClient(url, server.Client()))
@@ -190,14 +188,12 @@ func TestGet(t *testing.T) {
   "id": "vu9U3hXa3q0AAAABAClidWlsdGluOmludGVybmFsLnNlcnZpY2UubGV2ZWwub2JqZWN0aXZlcwAGdGVuYW50AAZ0ZW5hbnQAJGZlMDZjZTBlLWNlM2QtMzY5OC1hNDI3LTA3OTU2Zjk0MTcyN77vVN4V2t6t",
   "version": "vu9U3hXY3q0ATAAkZmUwNmNlMGUtY2UzZC0zNjk4LWE0MjctMDc5NTZmOTQxNzI3ACRiOTlhYjNlMS1kNDFiLTExZWYtODAwMS1kNjlhZGNiNDJmOWa-71TeFdjerQ"
 }`
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			t.Log(request.URL.String())
-			require.Equal(t, http.MethodGet, request.Method)
-			require.Equal(t, "/platform/slo/v1/slos/uid", request.URL.Path)
-
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/slo/v1/slos/uid", func(writer http.ResponseWriter, request *http.Request) {
 			writer.WriteHeader(http.StatusOK)
 			writer.Write([]byte(getResponse))
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -219,10 +215,12 @@ func TestGet(t *testing.T) {
   }
 }`
 
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/slo/v1/slos/uid", func(writer http.ResponseWriter, request *http.Request) {
 			writer.WriteHeader(http.StatusNotFound)
 			writer.Write([]byte(errorResponse))
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -257,15 +255,14 @@ func TestCreate(t *testing.T) {
    "externalId":"monaco_external_ID"
 }`
 
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		t.Log(request.URL.String())
-		require.Equal(t, http.MethodPost, request.Method)
-		require.Equal(t, "/platform/slo/v1/slos", request.URL.Path)
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /platform/slo/v1/slos", func(writer http.ResponseWriter, request *http.Request) {
 		requestBody, _ := io.ReadAll(request.Body)
 		require.JSONEq(t, given, string(requestBody))
 
 		writer.WriteHeader(http.StatusCreated)
-	}))
+	})
+	server := httptest.NewServer(mux)
 	defer server.Close()
 
 	url, _ := url.Parse(server.URL)
@@ -321,24 +318,19 @@ func TestUpdate(t *testing.T) {
   "externalID" : "monaco-external-ID"
 }`
 
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			switch request.Method {
-			case http.MethodGet:
-				require.Equal(t, "/platform/slo/v1/slos/slo-id-1", request.URL.Path)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/slo/v1/slos/slo-id-1", func(writer http.ResponseWriter, request *http.Request) {
+			writer.WriteHeader(http.StatusOK)
+			writer.Write([]byte(getResponse))
+		})
+		mux.HandleFunc("PUT /platform/slo/v1/slos/slo-id-1", func(writer http.ResponseWriter, request *http.Request) {
+			require.Equal(t, "ver1", request.URL.Query().Get("optimistic-locking-version"), "'optimistic-locking-version' should be the same as 'version' value from the get response")
+			requestBody, _ := io.ReadAll(request.Body)
+			require.JSONEq(t, payload, string(requestBody))
 
-				writer.WriteHeader(http.StatusOK)
-				writer.Write([]byte(getResponse))
-			case http.MethodPut:
-				require.Equal(t, "/platform/slo/v1/slos/slo-id-1", request.URL.Path)
-				require.Equal(t, "ver1", request.URL.Query().Get("optimistic-locking-version"), "'optimistic-locking-version' should be the same as 'version' value from the get response")
-				requestBody, _ := io.ReadAll(request.Body)
-				require.JSONEq(t, payload, string(requestBody))
-
-				writer.WriteHeader(http.StatusOK)
-			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
-			}
-		}))
+			writer.WriteHeader(http.StatusOK)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -358,10 +350,12 @@ func TestUpdate(t *testing.T) {
   }
 }`
 
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/slo/v1/slos/uid", func(writer http.ResponseWriter, request *http.Request) {
 			writer.WriteHeader(http.StatusNotFound)
 			writer.Write([]byte(get404Response))
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -407,22 +401,17 @@ func TestDelete(t *testing.T) {
   "version": "ver1"
 }`
 
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			switch request.Method {
-			case http.MethodGet:
-				require.Equal(t, "/platform/slo/v1/slos/slo-id-1", request.URL.Path)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/slo/v1/slos/slo-id-1", func(writer http.ResponseWriter, request *http.Request) {
+			writer.WriteHeader(http.StatusOK)
+			writer.Write([]byte(getResponse))
+		})
+		mux.HandleFunc("DELETE /platform/slo/v1/slos/slo-id-1", func(writer http.ResponseWriter, request *http.Request) {
+			require.Equal(t, "ver1", request.URL.Query().Get("optimistic-locking-version"), "'optimistic-locking-version' should be the same as 'version' value from the get response")
 
-				writer.WriteHeader(http.StatusOK)
-				writer.Write([]byte(getResponse))
-			case http.MethodDelete:
-				require.Equal(t, "/platform/slo/v1/slos/slo-id-1", request.URL.Path)
-				require.Equal(t, "ver1", request.URL.Query().Get("optimistic-locking-version"), "'optimistic-locking-version' should be the same as 'version' value from the get response")
-
-				writer.WriteHeader(http.StatusNoContent)
-			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
-			}
-		}))
+			writer.WriteHeader(http.StatusNoContent)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -442,10 +431,12 @@ func TestDelete(t *testing.T) {
   }
 }`
 
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/slo/v1/slos/uid", func(writer http.ResponseWriter, request *http.Request) {
 			writer.WriteHeader(http.StatusNotFound)
 			writer.Write([]byte(get404Response))
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
