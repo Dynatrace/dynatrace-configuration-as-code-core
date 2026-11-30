@@ -19,6 +19,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -36,6 +38,40 @@ import (
 const boundary = "Aas2UU1KdxSpaAyiNZ4-tnuzbwqnKuNK8vMOGy"
 
 var contentType = fmt.Sprintf("multipart/form-data;boundary=%s", boundary)
+
+const (
+	documentsPath = "/platform/document/v1/documents"
+	trashPath     = "/platform/document/v1/trash/documents"
+)
+
+// newClient starts a test server for the given mux and returns a documents client pointing at it.
+func newClient(t *testing.T, mux *http.ServeMux) *documents.Client {
+	t.Helper()
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	u, _ := url.Parse(server.URL)
+	return documents.NewClient(rest.NewClient(u, server.Client()))
+}
+
+// newFaultyClient returns a documents client whose transport always fails.
+func newFaultyClient(t *testing.T) *documents.Client {
+	t.Helper()
+	server := httptest.NewServer(http.NewServeMux())
+	t.Cleanup(server.Close)
+
+	u, _ := url.Parse(server.URL)
+	return documents.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
+}
+
+// noCallsMux returns a mux that fails the test on any request.
+func noCallsMux(t *testing.T) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+	})
+	return mux
+}
 
 func TestDocumentClient_Get(t *testing.T) {
 	const metadataContent = `Content-Disposition: form-data; name="metadata"
@@ -67,16 +103,14 @@ Content-Type: application/json
 
 This is the document content`
 
+	const getPath = "GET " + documentsPath + "/b17ec54b-07ac-4c73-9c4d-232e1b2e2420"
+
 	payload := fmt.Sprintf("--%s\n%s\n--%s\n%s\n--%s--", boundary, metadataContent, boundary, payloadContent, boundary)
 	payloadWithoutMetadata := fmt.Sprintf("--%s\n%s\n--%s--", boundary, payloadContent, boundary)
 	payloadWithoutContent := fmt.Sprintf("--%s\n%s\n--%s--", boundary, metadataContent, boundary)
 
 	t.Run("Get - no ID given", func(t *testing.T) {
-		responses := []testutils.ResponseDef{}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		client := newClient(t, noCallsMux(t))
 
 		resp, err := client.Get(t.Context(), "")
 		assert.Zero(t, resp)
@@ -84,23 +118,13 @@ This is the document content`
 	})
 
 	t.Run("GET - OK", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-						ContentType:  contentType,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc(getPath, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payload))
+		})
+		client := newClient(t, mux)
 
 		multipartTempFileBeforeCount := getTemporaryMultipartFileCount(t)
 		resp, err := client.Get(t.Context(), "b17ec54b-07ac-4c73-9c4d-232e1b2e2420")
@@ -121,26 +145,16 @@ This is the document content`
 		assert.NotZero(t, resp.Request)
 		assert.Nil(t, err)
 		assert.Equal(t, multipartTempFileBeforeCount, multipartTempFileAfterCount, "temporary multipart files should be cleaned up")
-
 	})
 
 	t.Run("GET - no multipart given", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-						ContentType:  "application/json",
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc(getPath, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payload))
+		})
+		client := newClient(t, mux)
 
 		_, err := client.Get(t.Context(), "b17ec54b-07ac-4c73-9c4d-232e1b2e2420")
 		assert.ErrorAs(t, err, &api.RuntimeError{})
@@ -148,22 +162,13 @@ This is the document content`
 	})
 
 	t.Run("GET - no boundary given", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-						ContentType:  "multipart/form-data",
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc(getPath, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "multipart/form-data")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payload))
+		})
+		client := newClient(t, mux)
 
 		_, err := client.Get(t.Context(), "b17ec54b-07ac-4c73-9c4d-232e1b2e2420")
 		assert.ErrorAs(t, err, &api.RuntimeError{})
@@ -171,22 +176,13 @@ This is the document content`
 	})
 
 	t.Run("GET - no metadata given", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payloadWithoutMetadata,
-						ContentType:  contentType,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc(getPath, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payloadWithoutMetadata))
+		})
+		client := newClient(t, mux)
 
 		multipartTempFileBeforeCount := getTemporaryMultipartFileCount(t)
 		_, err := client.Get(t.Context(), "b17ec54b-07ac-4c73-9c4d-232e1b2e2420")
@@ -198,22 +194,13 @@ This is the document content`
 	})
 
 	t.Run("GET - no content given", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payloadWithoutContent,
-						ContentType:  contentType,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc(getPath, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payloadWithoutContent))
+		})
+		client := newClient(t, mux)
 
 		multipartTempFileBeforeCount := getTemporaryMultipartFileCount(t)
 		_, err := client.Get(t.Context(), "b17ec54b-07ac-4c73-9c4d-232e1b2e2420")
@@ -225,12 +212,7 @@ This is the document content`
 	})
 
 	t.Run("GET - Unable to make HTTP call", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyClient(t)
 
 		resp, err := client.Get(t.Context(), "b17ec54b-07ac-4c73-9c4d-232e1b2e2420")
 		assert.Zero(t, resp)
@@ -238,20 +220,11 @@ This is the document content`
 	})
 
 	t.Run("GET - API Call returned with != 2xx", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusBadRequest,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc(getPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Get(t.Context(), "b17ec54b-07ac-4c73-9c4d-232e1b2e2420")
 		assert.Zero(t, resp)
@@ -298,36 +271,36 @@ func TestDocumentClient_Create(t *testing.T) {
   "version": 1
 }`
 		respPatch = `{"documentMetadata":` + expected + `}`
+
+		createdID = "f6e26fdd-1451-4655-b6ab-1240a00c1fba"
 	)
 
 	// payload returned by get call prior to delete. Here we reuse respCreate since the delete call only needs the version number from the metadata.
 	deleteGetPayload := fmt.Sprintf("--%s\nContent-Disposition: form-data; name=\"metadata\"\nContent-Type: application/json\n\n%s\n--%s--", boundary, respCreate, boundary)
 
+	handleCreate := func(mux *http.ServeMux) {
+		mux.HandleFunc("POST "+documentsPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(respCreate))
+		})
+	}
+
+	handleRollbackGet := func(mux *http.ServeMux) {
+		mux.HandleFunc("GET "+documentsPath+"/"+createdID, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(deleteGetPayload))
+		})
+	}
+
 	t.Run("simple case", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusCreated,
-						ResponseBody: respCreate,
-					}
-				},
-			},
-			{
-				PATCH: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusCreated,
-						ResponseBody: respPatch,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		handleCreate(mux)
+		mux.HandleFunc("PATCH "+documentsPath+"/"+createdID, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(respPatch))
+		})
+		client := newClient(t, mux)
 
 		res, err := client.Create(t.Context(), documents.Metadata{Name: "name", ID: "extID", Type: documents.Notebook}, []byte("this is the content"))
 
@@ -336,21 +309,11 @@ func TestDocumentClient_Create(t *testing.T) {
 	})
 
 	t.Run("create call returns invalid response body", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST "+documentsPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		})
+		client := newClient(t, mux)
 
 		_, err := client.Create(t.Context(), documents.Metadata{Name: "name", ID: "extID", Type: documents.Notebook}, []byte("this is the content"))
 
@@ -360,21 +323,11 @@ func TestDocumentClient_Create(t *testing.T) {
 	})
 
 	t.Run("create call returns non successful response", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST "+documentsPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		})
+		client := newClient(t, mux)
 
 		res, err := client.Create(t.Context(), documents.Metadata{Name: "name", ID: "extID", Type: documents.Notebook}, []byte("this is the content"))
 
@@ -383,189 +336,90 @@ func TestDocumentClient_Create(t *testing.T) {
 	})
 
 	t.Run("patch call returns non successful response; rollback success", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusCreated,
-						ResponseBody: respCreate,
-					}
-				},
-			},
-			{
-				PATCH: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-						ResponseBody: "some internal error",
-					}
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: deleteGetPayload,
-						ContentType:  contentType,
-					}
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNoContent,
-					}
-				},
-			},
-			// trash
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNoContent,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		handleCreate(mux)
+		mux.HandleFunc("PATCH "+documentsPath+"/"+createdID, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte("some internal error"))
+		})
+		handleRollbackGet(mux)
+		mux.HandleFunc("DELETE "+documentsPath+"/"+createdID, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})
+		mux.HandleFunc("DELETE "+trashPath+"/"+createdID, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})
+		client := newClient(t, mux)
 
 		res, err := client.Create(t.Context(), documents.Metadata{Name: "name", ID: "extID", Type: documents.Notebook}, []byte("this is the content"))
 
 		assert.Empty(t, res)
 		assert.Error(t, err)
-
-		// var apiErr api.APIError
 		assert.ErrorAs(t, err, &api.APIError{})
 		assert.ErrorContains(t, err, "some internal error")
 	})
 
 	t.Run("patch call returns 404 - retry succeeds", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusCreated,
-						ResponseBody: respCreate,
-					}
-				},
-			},
-			{
-				PATCH: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNotFound,
-					}
-				},
-			},
-			{
-				PATCH: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: respPatch,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		patchCalls := 0
+		mux := http.NewServeMux()
+		handleCreate(mux)
+		mux.HandleFunc("PATCH "+documentsPath+"/"+createdID, func(w http.ResponseWriter, r *http.Request) {
+			patchCalls++
+			if patchCalls == 1 {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(respPatch))
+		})
+		client := newClient(t, mux)
 
 		res, err := client.Create(t.Context(), documents.Metadata{Name: "name", ID: "extID", Type: documents.Notebook}, []byte("this is the content"))
 
 		require.NoError(t, err)
 		assert.JSONEq(t, expected, string(res.Data))
+		assert.Equal(t, 2, patchCalls)
 	})
 
 	t.Run("patch call returns 404 - retry fails", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusCreated,
-						ResponseBody: respCreate,
-					}
-				},
-			},
-		}
-		for range 5 {
-			responses = append(responses, testutils.ResponseDef{
-				PATCH: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNotFound,
-					}
-				},
-			})
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		patchCalls := 0
+		mux := http.NewServeMux()
+		handleCreate(mux)
+		mux.HandleFunc("PATCH "+documentsPath+"/"+createdID, func(w http.ResponseWriter, r *http.Request) {
+			patchCalls++
+			w.WriteHeader(http.StatusNotFound)
+		})
+		client := newClient(t, mux)
 
 		res, err := client.Create(t.Context(), documents.Metadata{Name: "name", ID: "extID", Type: documents.Notebook}, []byte("this is the content"))
 
 		assert.Empty(t, res)
 		assert.Error(t, err)
-
-		// var apiErr api.APIError
 		assert.ErrorAs(t, err, &api.APIError{})
 		assert.ErrorContains(t, err, "failed with status code 404")
+		assert.Equal(t, 5, patchCalls)
 	})
 
 	t.Run("patch call returns non successful response; rollback fails", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusCreated,
-						ResponseBody: respCreate,
-					}
-				},
-			},
-			{
-				PATCH: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-						ResponseBody: "some internal error",
-					}
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: deleteGetPayload,
-						ContentType:  contentType,
-					}
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		handleCreate(mux)
+		mux.HandleFunc("PATCH "+documentsPath+"/"+createdID, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte("some internal error"))
+		})
+		handleRollbackGet(mux)
+		mux.HandleFunc("DELETE "+documentsPath+"/"+createdID, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		})
+		mux.HandleFunc("DELETE "+trashPath+"/"+createdID, func(w http.ResponseWriter, r *http.Request) {
+			t.Errorf("trash must not be purged when the delete fails")
+		})
+		client := newClient(t, mux)
 
 		res, err := client.Create(t.Context(), documents.Metadata{Name: "name", ID: "extID", Type: documents.Notebook}, []byte("this is the content"))
 
 		assert.Empty(t, res)
 		assert.Error(t, err)
-
-		// var apiErr api.APIError
 		assert.ErrorAs(t, err, &api.APIError{})
 		assert.ErrorContains(t, err, "some internal error")
 	})
@@ -614,15 +468,20 @@ This is the document content
 		documentContent = "This is the document content"
 
 		patchPayload = `{"documentMetadata":` + expected + `}`
+
+		documentPath = documentsPath + "/038ab74f-0a3a-4bf8-9068-85e2d633a1e6"
 	)
 
+	handleGet := func(mux *http.ServeMux, body string) {
+		mux.HandleFunc("GET "+documentPath, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(body))
+		})
+	}
+
 	t.Run("Update - Missing id", func(t *testing.T) {
-		responses := []testutils.ResponseDef{}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		client := newClient(t, noCallsMux(t))
 
 		resp, err := client.Update(t.Context(), documents.Metadata{ID: "", Name: "my-dashboard", IsPrivate: true, Type: documents.Dashboard}, []byte(documentContent))
 		assert.Zero(t, resp)
@@ -630,20 +489,11 @@ This is the document content
 	})
 
 	t.Run("Update - Document not found", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNotFound,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+documentPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Update(t.Context(), documents.Metadata{ID: "038ab74f-0a3a-4bf8-9068-85e2d633a1e6", Name: "my-dashboard", IsPrivate: true, Type: documents.Dashboard}, []byte(documentContent))
 		assert.Zero(t, resp)
@@ -651,20 +501,11 @@ This is the document content
 	})
 
 	t.Run("Update - Fails to fetch existing document", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+documentPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Update(t.Context(), documents.Metadata{ID: "038ab74f-0a3a-4bf8-9068-85e2d633a1e6", Name: "my-dashboard", IsPrivate: true, Type: documents.Dashboard}, []byte(documentContent))
 
@@ -676,30 +517,13 @@ This is the document content
 	})
 
 	t.Run("Update - Existing document found", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: getPayload,
-						ContentType:  contentType,
-					}
-				},
-			},
-			{
-				PATCH: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: patchPayload,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		handleGet(mux, getPayload)
+		mux.HandleFunc("PATCH "+documentPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(patchPayload))
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Update(t.Context(), documents.Metadata{ID: "038ab74f-0a3a-4bf8-9068-85e2d633a1e6", Name: "my-dashboard", IsPrivate: true, Type: documents.Dashboard}, []byte(documentContent))
 		assert.NoError(t, err)
@@ -710,43 +534,22 @@ This is the document content
 	t.Run("Update - Existing document found with arbitrary document-kind", func(t *testing.T) {
 		const someArbitraryDocumentType = "my-super-awesome-document-kind"
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
+		mux := http.NewServeMux()
+		handleGet(mux, strings.ReplaceAll(getPayload, documents.Dashboard, someArbitraryDocumentType))
+		mux.HandleFunc("PATCH "+documentPath, func(w http.ResponseWriter, r *http.Request) {
+			if err := r.ParseMultipartForm(32 << 10); err != nil { // 32 kb
+				t.Errorf("Unable to parse multipart form data: %s", err)
+				return
+			}
 
-					payload := strings.ReplaceAll(getPayload, documents.Dashboard, someArbitraryDocumentType)
+			assert.Equal(t, []string{someArbitraryDocumentType}, r.MultipartForm.Value["type"])
+			assert.Equal(t, []string{"false"}, r.MultipartForm.Value["isPrivate"])
+			assert.Equal(t, []string{"my-dashboard"}, r.MultipartForm.Value["name"])
 
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-						ContentType:  contentType,
-					}
-				},
-			},
-			{
-				PATCH: func(t *testing.T, req *http.Request) testutils.Response {
-					if err := req.ParseMultipartForm(32 << 10); err != nil { // 32 kb
-						t.Fatalf("Unable to parse multipart form data: %s", err)
-					}
-
-					assert.Equal(t, []string{someArbitraryDocumentType}, req.MultipartForm.Value["type"])
-					assert.Equal(t, []string{"false"}, req.MultipartForm.Value["isPrivate"])
-					assert.Equal(t, []string{"my-dashboard"}, req.MultipartForm.Value["name"])
-
-					payload := strings.ReplaceAll(patchPayload, documents.Dashboard, someArbitraryDocumentType)
-
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(strings.ReplaceAll(patchPayload, documents.Dashboard, someArbitraryDocumentType)))
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Update(t.Context(), documents.Metadata{ID: "038ab74f-0a3a-4bf8-9068-85e2d633a1e6", Name: "my-dashboard", Type: someArbitraryDocumentType}, []byte(documentContent))
 		assert.NoError(t, err)
@@ -758,29 +561,12 @@ This is the document content
 	})
 
 	t.Run("Update - Existing document found - Update fails", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: getPayload,
-						ContentType:  contentType,
-					}
-				},
-			},
-			{
-				PATCH: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		handleGet(mux, getPayload)
+		mux.HandleFunc("PATCH "+documentPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Update(t.Context(), documents.Metadata{ID: "038ab74f-0a3a-4bf8-9068-85e2d633a1e6", Name: "my-dashboard", IsPrivate: true, Type: documents.Dashboard}, []byte(documentContent))
 
@@ -791,29 +577,12 @@ This is the document content
 	})
 
 	t.Run("Update - Existing document found - Update fails due to invalid response body", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: getPayload,
-						ContentType:  contentType,
-					}
-				},
-			},
-			{
-				PATCH: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		handleGet(mux, getPayload)
+		mux.HandleFunc("PATCH "+documentPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		})
+		client := newClient(t, mux)
 
 		_, err := client.Update(t.Context(), documents.Metadata{ID: "038ab74f-0a3a-4bf8-9068-85e2d633a1e6", Name: "my-dashboard", IsPrivate: true, Type: documents.Dashboard}, []byte(documentContent))
 
@@ -893,35 +662,22 @@ func TestDocumentClient_List(t *testing.T) {
 	const wantAddFields = "add-fields=description&add-fields=labels&add-fields=originExtensionId"
 
 	t.Run("List - OK", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: listPayloadPage1,
-					}
-				},
-				ValidateRequest: func(t *testing.T, request *http.Request) {
-					assert.Equal(t, wantAddFields+"&filter=type+%3D%3D+%27dashboard%27", request.URL.RawQuery)
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: listPayloadPage2,
-					}
-				},
-				ValidateRequest: func(t *testing.T, request *http.Request) {
-					assert.Equal(t, wantAddFields+"&filter=type+%3D%3D+%27dashboard%27&page-key=next", request.URL.RawQuery)
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+documentsPath, func(w http.ResponseWriter, r *http.Request) {
+			switch v := r.URL.Query().Get("page-key"); v {
+			case "":
+				assert.Equal(t, wantAddFields+"&filter=type+%3D%3D+%27dashboard%27", r.URL.RawQuery)
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write([]byte(listPayloadPage1))
+			case "next":
+				assert.Equal(t, wantAddFields+"&filter=type+%3D%3D+%27dashboard%27&page-key=next", r.URL.RawQuery)
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write([]byte(listPayloadPage2))
+			default:
+				t.Errorf("unexpected page-key %q", v)
+			}
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.List(t.Context(), "type == 'dashboard'")
 		assert.NoError(t, err)
@@ -960,33 +716,22 @@ func TestDocumentClient_List(t *testing.T) {
 		assert.Empty(t, resp.Responses[1].Labels)
 		require.NotNil(t, resp.Responses[1].ModificationInfo)
 		assert.Equal(t, http.StatusOK, resp.Responses[1].StatusCode)
-
 	})
 
 	t.Run("List - Loading Page Fails", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: listPayloadPage1,
-					}
-				},
-			},
-			// The request for the second page fails.
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+documentsPath, func(w http.ResponseWriter, r *http.Request) {
+			switch v := r.URL.Query().Get("page-key"); v {
+			case "":
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write([]byte(listPayloadPage1))
+			case "next": // the request for the second page fails
+				w.WriteHeader(http.StatusInternalServerError)
+			default:
+				t.Errorf("unexpected page-key %q", v)
+			}
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.List(t.Context(), "")
 
@@ -996,16 +741,10 @@ func TestDocumentClient_List(t *testing.T) {
 		assert.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusInternalServerError, apiError.StatusCode)
 		assert.Len(t, resp.Responses, 0)
-
 	})
 
 	t.Run("List - Request Fails", func(t *testing.T) {
-		responses := []testutils.ResponseDef{}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyClient(t)
 
 		resp, err := client.List(t.Context(), "")
 		assert.Zero(t, resp)
@@ -1013,21 +752,11 @@ func TestDocumentClient_List(t *testing.T) {
 	})
 
 	t.Run("List - Requested data is invalid", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: "",
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+documentsPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		})
+		client := newClient(t, mux)
 
 		_, err := client.List(t.Context(), "type == 'dashboard'")
 		assert.ErrorAs(t, err, &api.RuntimeError{})
@@ -1069,54 +798,39 @@ This is the document content
 --Aas2UU1KdxSpaAyiNZ4-tnuzbwqnKuNK8vMOGy--
 `
 
+	const (
+		documentPath      = documentsPath + "/id-of-document"
+		trashDocumentPath = trashPath + "/id-of-document"
+	)
+
+	handleGet := func(mux *http.ServeMux) {
+		mux.HandleFunc("GET "+documentPath, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(getPayload))
+		})
+	}
+
+	handleStatus := func(mux *http.ServeMux, pattern string, status int) {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(status)
+		})
+	}
+
 	t.Run("Delete - id missing", func(t *testing.T) {
-		responses := []testutils.ResponseDef{}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		client := newClient(t, noCallsMux(t))
 
 		resp, err := client.Delete(t.Context(), "")
 		assert.Zero(t, resp)
 		assert.ErrorIs(t, err, api.ValidationError{Resource: "documents", Field: "id", Reason: "is empty"})
-
 	})
 
 	t.Run("Delete - OK", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, "/platform/document/v1/documents/id-of-document", req.URL.Path)
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: getPayload,
-						ContentType:  contentType,
-					}
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, "/platform/document/v1/documents/id-of-document", req.URL.Path)
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-					}
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, "/platform/document/v1/trash/documents/id-of-document", req.URL.Path)
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		handleGet(mux)
+		handleStatus(mux, "DELETE "+documentPath, http.StatusOK)
+		handleStatus(mux, "DELETE "+trashDocumentPath, http.StatusOK)
+		client := newClient(t, mux)
 
 		resp, err := client.Delete(t.Context(), "id-of-document")
 		assert.Zero(t, resp)
@@ -1124,59 +838,27 @@ This is the document content
 	})
 
 	t.Run("Delete - Document not found - still purges trash", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, "/platform/document/v1/documents/id-of-document", req.URL.Path)
-					return testutils.Response{
-						ResponseCode: http.StatusNotFound,
-					}
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, "/platform/document/v1/trash/documents/id-of-document", req.URL.Path)
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		trashCalled := false
+		mux := http.NewServeMux()
+		handleStatus(mux, "GET "+documentPath, http.StatusNotFound)
+		mux.HandleFunc("DELETE "+trashDocumentPath, func(w http.ResponseWriter, r *http.Request) {
+			trashCalled = true
+			w.WriteHeader(http.StatusOK)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Delete(t.Context(), "id-of-document")
 
 		assert.Zero(t, resp)
 		assert.NoError(t, err)
+		assert.True(t, trashCalled, "trash should be purged")
 	})
 
 	t.Run("Delete - Document not found - trash call also fails", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNotFound,
-					}
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, "/platform/document/v1/trash/documents/id-of-document", req.URL.Path)
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		handleStatus(mux, "GET "+documentPath, http.StatusNotFound)
+		handleStatus(mux, "DELETE "+trashDocumentPath, http.StatusInternalServerError)
+		client := newClient(t, mux)
 
 		resp, err := client.Delete(t.Context(), "id-of-document")
 
@@ -1188,20 +870,9 @@ This is the document content
 	})
 
 	t.Run("Delete - Fails to fetch existing document", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		handleStatus(mux, "GET "+documentPath, http.StatusInternalServerError)
+		client := newClient(t, mux)
 
 		resp, err := client.Delete(t.Context(), "id-of-document")
 
@@ -1213,38 +884,11 @@ This is the document content
 	})
 
 	t.Run("Delete - Trash call returns non-successful response", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: getPayload,
-						ContentType:  contentType,
-					}
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, "/platform/document/v1/documents/id-of-document", req.URL.Path)
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-					}
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, "/platform/document/v1/trash/documents/id-of-document", req.URL.Path)
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		handleGet(mux)
+		handleStatus(mux, "DELETE "+documentPath, http.StatusOK)
+		handleStatus(mux, "DELETE "+trashDocumentPath, http.StatusInternalServerError)
+		client := newClient(t, mux)
 
 		resp, err := client.Delete(t.Context(), "id-of-document")
 
@@ -1259,40 +903,19 @@ This is the document content
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: getPayload,
-						ContentType:  contentType,
-					}
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, "/platform/document/v1/documents/id-of-document", req.URL.Path)
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-					}
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, "/platform/document/v1/trash/documents/id-of-document", req.URL.Path)
-					cancel()                    // cancel the context to simulate a request failure
-					time.Sleep(5 * time.Second) // sleep to prevent race condition when receiving the response
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		handleGet(mux)
+		handleStatus(mux, "DELETE "+documentPath, http.StatusOK)
+		mux.HandleFunc("DELETE "+trashDocumentPath, func(w http.ResponseWriter, r *http.Request) {
+			cancel() // cancel the client context to simulate a request failure
+			// wait until the client has abandoned the request so no response reaches it
+			select {
+			case <-r.Context().Done():
+			case <-time.After(5 * time.Second):
+			}
+			w.WriteHeader(http.StatusOK)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Delete(ctx, "id-of-document")
 
@@ -1301,12 +924,7 @@ This is the document content
 	})
 
 	t.Run("Delete - Failed to execute Request", func(t *testing.T) {
-		responses := []testutils.ResponseDef{}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := documents.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyClient(t)
 
 		resp, err := client.Delete(t.Context(), "id-of-document")
 		assert.Zero(t, resp)

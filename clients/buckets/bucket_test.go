@@ -32,6 +32,9 @@ import (
 )
 
 const (
+	listPattern   = "/platform/storage/management/v1/bucket-definitions"
+	bucketPattern = "/platform/storage/management/v1/bucket-definitions/{bucketName}"
+
 	activeBucketResponse = `{
  "bucketName": "bucket name",
  "table": "metrics",
@@ -74,22 +77,17 @@ const (
 
 func TestGet(t *testing.T) {
 	t.Run("successfully fetch a bucket", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: activeBucketResponse,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, "bucket name", r.PathValue("bucketName"))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(activeBucketResponse))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.Get(t.Context(), "bucket name")
 		assert.NoError(t, err)
@@ -97,21 +95,16 @@ func TestGet(t *testing.T) {
 	})
 
 	t.Run("returns an error in case of a server issue", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNotFound,
-						ResponseBody: "{}",
-					}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte("{}"))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.Get(t.Context(), "bucket name")
 
@@ -119,6 +112,7 @@ func TestGet(t *testing.T) {
 		var apiError api.APIError
 		assert.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusNotFound, apiError.StatusCode)
+		assert.Equal(t, "{}", string(apiError.Body))
 	})
 }
 
@@ -149,21 +143,16 @@ func TestList(t *testing.T) {
 		]
 	}`, bucket1, bucket2)
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+listPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payload))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.List(t.Context())
 
@@ -174,20 +163,16 @@ func TestList(t *testing.T) {
 
 	t.Run("successfully returns empty response if no buckets exist", func(t *testing.T) {
 		const payload = `{ "buckets": [] }`
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-					}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+listPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payload))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.List(t.Context())
 
@@ -197,37 +182,31 @@ func TestList(t *testing.T) {
 	})
 
 	t.Run("returns error in case of HTTP error", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNotFound,
-						ResponseBody: "{}",
-					}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+listPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte("{}"))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.List(t.Context())
 		assert.Len(t, resp, 0)
 		var apiError api.APIError
 		assert.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusNotFound, apiError.StatusCode)
-
+		assert.Equal(t, "{}", string(apiError.Body))
 	})
 
 	t.Run("returns error in case of network error", func(t *testing.T) {
-
-		server := testutils.NewHTTPTestServer(t, nil)
+		server := httptest.NewServer(http.NewServeMux())
 		defer server.Close()
 
-		faultyClient := server.FaultyClient()
-
-		client := buckets.NewClient(rest.NewClient(server.URL(), faultyClient))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
 
 		resp, err := client.List(t.Context())
 		assert.Error(t, err)
@@ -236,70 +215,47 @@ func TestList(t *testing.T) {
 
 	t.Run("returns error if response is invalid JSON", func(t *testing.T) {
 		const payload = `{ buckets: [] }`
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-					}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+listPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payload))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.List(t.Context())
 		assert.Error(t, err)
 		assert.Empty(t, resp)
 	})
-
 }
 
 func TestDelete(t *testing.T) {
 	t.Run("fails if bucket name is empty", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+		server := httptest.NewServer(http.NewServeMux())
 		defer server.Close()
-		url, _ := url.Parse(server.URL)
 
-		client := buckets.NewClient(rest.NewClient(url, server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
+
 		_, err := client.Delete(t.Context(), "")
 		assert.ErrorIs(t, err, buckets.ErrBucketEmpty)
 	})
 
 	t.Run("delete bucket - OK", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusAccepted,
-						ResponseBody: deletingBucketResponse,
-					}
-				},
-			},
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: deletingBucketResponse,
-					}
-				},
-			},
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNotFound,
-						ResponseBody: "",
-					}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, "bucket name", r.PathValue("bucketName"))
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(deletingBucketResponse))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.Delete(t.Context(), "bucket name")
 		assert.NoError(t, err)
@@ -308,21 +264,15 @@ func TestDelete(t *testing.T) {
 	})
 
 	t.Run("returns an error when bucket to be deleted is not found", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNotFound,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.Delete(t.Context(), "bucket name")
 
@@ -333,20 +283,11 @@ func TestDelete(t *testing.T) {
 	})
 
 	t.Run("delete bucket - network error", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNotFound,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
+		server := httptest.NewServer(http.NewServeMux())
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
 
 		resp, err := client.Delete(t.Context(), "bucket name")
 		assert.Error(t, err)
@@ -365,22 +306,16 @@ func TestCreate(t *testing.T) {
 }`
 
 	t.Run("create bucket - OK", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusCreated,
-						ResponseBody: creatingBucketResponse,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST "+listPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(creatingBucketResponse))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.Create(t.Context(), "bucket name", []byte(someBucketData))
 		assert.NoError(t, err)
@@ -389,15 +324,11 @@ func TestCreate(t *testing.T) {
 	})
 
 	t.Run("create bucket - network error", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			// no request should reach test server
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
+		server := httptest.NewServer(http.NewServeMux())
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
 
 		resp, err := client.Create(t.Context(), "bucket name", []byte(someBucketData))
 		assert.Error(t, err)
@@ -405,14 +336,15 @@ func TestCreate(t *testing.T) {
 	})
 
 	t.Run("create bucket - invalid data", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			// no request should reach test server
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			t.Errorf("no request should reach the server, got %s %s", r.Method, r.URL)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.Create(t.Context(), "bucket name", []byte("-)§/$/(="))
 		assert.Error(t, err)
@@ -421,35 +353,23 @@ func TestCreate(t *testing.T) {
 }
 
 func TestUpdate(t *testing.T) {
-
 	t.Run("returns an error when update fails", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: activeBucketResponse,
-					}
-				},
-			},
-			{
-				PUT: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusForbidden,
-						ResponseBody: "no write access message",
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(activeBucketResponse))
+		})
+		mux.HandleFunc("PUT "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte("no write access message"))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), &http.Client{}))
-		data := []byte("{}")
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
-		resp, err := client.Update(t.Context(), "bucket name", data)
+		resp, err := client.Update(t.Context(), "bucket name", []byte("{}"))
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
@@ -458,53 +378,34 @@ func TestUpdate(t *testing.T) {
 	})
 
 	t.Run("update bucket - OK", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: activeBucketResponse,
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Contains(t, req.URL.String(), url.PathEscape("bucket name"))
-				},
-			},
-			{
-				PUT: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: updatingBucketResponse,
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					data, err := io.ReadAll(req.Body)
-					assert.NoError(t, err)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, "bucket name", r.PathValue("bucketName"))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(activeBucketResponse))
+		})
+		mux.HandleFunc("PUT "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, "bucket name", r.PathValue("bucketName"))
+			assert.Equal(t, "1", r.URL.Query().Get("optimistic-locking-version"))
 
-					m := map[string]any{}
-					err = json.Unmarshal(data, &m)
-					assert.NoError(t, err)
+			data, err := io.ReadAll(r.Body)
+			assert.NoError(t, err)
 
-					assert.Equal(t, "bucket name", m["bucketName"])
-				},
-			},
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: activeBucketResponse,
-					}
-				},
-			},
-		}
+			m := map[string]any{}
+			err = json.Unmarshal(data, &m)
+			assert.NoError(t, err)
+			assert.Equal(t, "bucket name", m["bucketName"])
 
-		server := testutils.NewHTTPTestServer(t, responses)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(updatingBucketResponse))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), &http.Client{}))
-		data := []byte("{}")
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
-		resp, err := client.Update(t.Context(), "bucket name", data)
+		resp, err := client.Update(t.Context(), "bucket name", []byte("{}"))
 		assert.NoError(t, err)
 
 		m := map[string]any{}
@@ -515,25 +416,20 @@ func TestUpdate(t *testing.T) {
 	})
 
 	t.Run("unmodified bucket - nothing happens", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: activeBucketResponse,
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Contains(t, req.URL.String(), url.PathEscape("bucket name"))
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, "bucket name", r.PathValue("bucketName"))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(activeBucketResponse))
+		})
+		mux.HandleFunc("PUT "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			t.Errorf("unmodified bucket must not be updated")
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 		data := []byte(`{
 	 "bucketName": "bucket name",
 	 "table": "metrics",
@@ -548,39 +444,22 @@ func TestUpdate(t *testing.T) {
 	})
 
 	t.Run("returns an error when update fails with conflict", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{}
-
-		for range 5 {
-			get := testutils.ResponseDef{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: activeBucketResponse,
-					}
-				},
-			}
-			responses = append(responses, get)
-
-			put := testutils.ResponseDef{
-				PUT: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusConflict,
-						ResponseBody: `some conflicting error'`,
-					}
-				},
-			}
-			responses = append(responses, put)
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(activeBucketResponse))
+		})
+		mux.HandleFunc("PUT "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`some conflicting error'`))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(
-			rest.NewClient(server.URL(), server.Client()))
-		data := []byte("{}")
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
-		resp, err := client.Update(t.Context(), "bucket name", data)
+		resp, err := client.Update(t.Context(), "bucket name", []byte("{}"))
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
@@ -589,24 +468,21 @@ func TestUpdate(t *testing.T) {
 	})
 
 	t.Run("returns an error when update fails because GET fails", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusForbidden,
-						ResponseBody: "expected error, we don't want to get",
-					}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte("expected error, we don't want to get"))
+		})
+		mux.HandleFunc("PUT "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
+			t.Errorf("PUT must not be called when GET fails")
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), &http.Client{}))
-		data := []byte("{}")
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
-		resp, err := client.Update(t.Context(), "bucket name", data)
+		resp, err := client.Update(t.Context(), "bucket name", []byte("{}"))
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
@@ -642,22 +518,16 @@ func TestDecodingBucketResponses(t *testing.T) {
 	}
 
 	t.Run("Get single bucket", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: bucket1,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+listPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(bucket1))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.List(t.Context())
 		assert.NoError(t, err)
@@ -670,7 +540,6 @@ func TestDecodingBucketResponses(t *testing.T) {
 	})
 
 	t.Run("List multiple buckets", func(t *testing.T) {
-
 		payload := fmt.Sprintf(`{
 		"buckets": [
 			%s,
@@ -678,20 +547,16 @@ func TestDecodingBucketResponses(t *testing.T) {
 		]
 	}`, bucket1, bucket2)
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, request *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-					}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+listPattern, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payload))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.List(t.Context())
 		assert.NoError(t, err)

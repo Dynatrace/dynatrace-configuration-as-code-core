@@ -17,6 +17,8 @@ package extensions_test
 import (
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -28,13 +30,63 @@ import (
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/testutils"
 )
 
+const (
+	nextPageKeyParam = "next-page-key"
+	pageSizeParam    = "page-size"
+
+	extensionsPath           = "/platform/extensions/v2/extensions"
+	fooPath                  = extensionsPath + "/com.dynatrace.extension.foo"
+	fooMonitoringConfigsPath = fooPath + "/monitoring-configurations"
+)
+
+// newTestClient starts a test server for mux and returns a client pointing at it.
+func newTestClient(t *testing.T, mux *http.ServeMux) *extensions.Client {
+	t.Helper()
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	u, err := url.Parse(server.URL)
+	require.NoError(t, err)
+	return extensions.NewClient(rest.NewClient(u, server.Client()))
+}
+
+// newFaultyTestClient returns a client whose transport always fails.
+func newFaultyTestClient(t *testing.T) *extensions.Client {
+	t.Helper()
+	server := httptest.NewServer(http.NewServeMux())
+	t.Cleanup(server.Close)
+
+	u, err := url.Parse(server.URL)
+	require.NoError(t, err)
+	return extensions.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
+}
+
+func writeJSON(w http.ResponseWriter, statusCode int, body string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(statusCode)
+	_, _ = w.Write([]byte(body))
+}
+
+// pagedHandler serves firstPage when no next-page-key is sent (asserting the page size) and secondPage for "key_for_next_page".
+func pagedHandler(t *testing.T, pageSize string, firstPage func(w http.ResponseWriter), secondPage func(w http.ResponseWriter)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		switch v := r.URL.Query().Get(nextPageKeyParam); v {
+		case "":
+			require.Equal(t, pageSize, r.URL.Query().Get(pageSizeParam))
+			firstPage(w)
+		case "key_for_next_page":
+			require.Equal(t, "", r.URL.Query().Get(pageSizeParam))
+			secondPage(w)
+		default:
+			require.Failf(t, "unexpected call", "unexpected call with next-page-key=%s", v)
+		}
+	}
+}
+
 func TestNewClient(t *testing.T) {
 	actual := extensions.NewClient(&rest.Client{})
 	require.IsType(t, extensions.Client{}, *actual)
 }
-
-const nextPageKeyParam = "next-page-key"
-const pageSizeParam = "page-size"
 
 func TestListExtensions(t *testing.T) {
 	t.Run("successfully returns all extensions across multiple pages", func(t *testing.T) {
@@ -52,28 +104,12 @@ func TestListExtensions(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions", req.URL.Path)
-					require.Equal(t, "100", req.URL.Query().Get(pageSizeParam))
-					require.Equal(t, "", req.URL.Query().Get(nextPageKeyParam))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions", req.URL.Path)
-					require.Equal(t, "key_for_next_page", req.URL.Query().Get(nextPageKeyParam))
-					require.Equal(t, "", req.URL.Query().Get(pageSizeParam))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse2}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+extensionsPath, pagedHandler(t, "100",
+			func(w http.ResponseWriter) { writeJSON(w, http.StatusOK, apiResponse1) },
+			func(w http.ResponseWriter) { writeJSON(w, http.StatusOK, apiResponse2) },
+		))
+		client := newTestClient(t, mux)
 
 		resp, err := client.ListExtensions(t.Context())
 
@@ -92,22 +128,14 @@ func TestListExtensions(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+extensionsPath, pagedHandler(t, "100",
+			func(w http.ResponseWriter) { writeJSON(w, http.StatusOK, apiResponse1) },
+			func(w http.ResponseWriter) {
+				writeJSON(w, http.StatusInternalServerError, "Some error message from the server")
 			},
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusInternalServerError, ResponseBody: "Some error message from the server"}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		))
+		client := newTestClient(t, mux)
 
 		resp, err := client.ListExtensions(t.Context())
 
@@ -118,10 +146,7 @@ func TestListExtensions(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyTestClient(t)
 
 		resp, err := client.ListExtensions(t.Context())
 
@@ -130,17 +155,11 @@ func TestListExtensions(t *testing.T) {
 	})
 
 	t.Run("errors if JSON unmarshalling fails", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: `invalid json`}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+extensionsPath, func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, `invalid json`)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.ListExtensions(t.Context())
 
@@ -167,28 +186,12 @@ func TestListExtensionVersions(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions/com.dynatrace.extension.foo", req.URL.Path)
-					require.Equal(t, "100", req.URL.Query().Get(pageSizeParam))
-					require.Equal(t, "", req.URL.Query().Get(nextPageKeyParam))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions/com.dynatrace.extension.foo", req.URL.Path)
-					require.Equal(t, "key_for_next_page", req.URL.Query().Get(nextPageKeyParam))
-					require.Equal(t, "", req.URL.Query().Get(pageSizeParam))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse2}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+fooPath, pagedHandler(t, "100",
+			func(w http.ResponseWriter) { writeJSON(w, http.StatusOK, apiResponse1) },
+			func(w http.ResponseWriter) { writeJSON(w, http.StatusOK, apiResponse2) },
+		))
+		client := newTestClient(t, mux)
 
 		resp, err := client.ListExtensionVersions(t.Context(), "com.dynatrace.extension.foo")
 
@@ -217,22 +220,14 @@ func TestListExtensionVersions(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+fooPath, pagedHandler(t, "100",
+			func(w http.ResponseWriter) { writeJSON(w, http.StatusOK, apiResponse1) },
+			func(w http.ResponseWriter) {
+				writeJSON(w, http.StatusInternalServerError, "Some error message from the server")
 			},
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusInternalServerError, ResponseBody: "Some error message from the server"}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		))
+		client := newTestClient(t, mux)
 
 		resp, err := client.ListExtensionVersions(t.Context(), "com.dynatrace.extension.foo")
 
@@ -243,10 +238,7 @@ func TestListExtensionVersions(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyTestClient(t)
 
 		resp, err := client.ListExtensionVersions(t.Context(), "com.dynatrace.extension.foo")
 
@@ -255,17 +247,11 @@ func TestListExtensionVersions(t *testing.T) {
 	})
 
 	t.Run("errors if JSON unmarshalling fails", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: `invalid json`}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+fooPath, func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, `invalid json`)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.ListExtensionVersions(t.Context(), "com.dynatrace.extension.foo")
 
@@ -290,28 +276,12 @@ func TestListMonitoringConfigurations(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions/com.dynatrace.extension.foo/monitoring-configurations", req.URL.Path)
-					require.Equal(t, "500", req.URL.Query().Get(pageSizeParam))
-					require.Equal(t, "", req.URL.Query().Get(nextPageKeyParam))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions/com.dynatrace.extension.foo/monitoring-configurations", req.URL.Path)
-					require.Equal(t, "key_for_next_page", req.URL.Query().Get(nextPageKeyParam))
-					require.Equal(t, "", req.URL.Query().Get(pageSizeParam))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse2}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+fooMonitoringConfigsPath, pagedHandler(t, "500",
+			func(w http.ResponseWriter) { writeJSON(w, http.StatusOK, apiResponse1) },
+			func(w http.ResponseWriter) { writeJSON(w, http.StatusOK, apiResponse2) },
+		))
+		client := newTestClient(t, mux)
 
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "com.dynatrace.extension.foo", "")
 
@@ -330,19 +300,12 @@ func TestListMonitoringConfigurations(t *testing.T) {
 		  ]
 		}`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions/com.dynatrace.extension.foo/monitoring-configurations", req.URL.Path)
-					require.Equal(t, filter, req.URL.Query().Get("filter"))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+fooMonitoringConfigsPath, func(w http.ResponseWriter, r *http.Request) {
+			require.Equal(t, filter, r.URL.Query().Get("filter"))
+			writeJSON(w, http.StatusOK, apiResponse)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "com.dynatrace.extension.foo", filter)
 
@@ -358,19 +321,12 @@ func TestListMonitoringConfigurations(t *testing.T) {
 		  ]
 		}`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions/com.dynatrace.extension.foo/monitoring-configurations", req.URL.Path)
-					require.False(t, req.URL.Query().Has("filter"))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+fooMonitoringConfigsPath, func(w http.ResponseWriter, r *http.Request) {
+			require.False(t, r.URL.Query().Has("filter"))
+			writeJSON(w, http.StatusOK, apiResponse)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "com.dynatrace.extension.foo", "")
 
@@ -396,22 +352,14 @@ func TestListMonitoringConfigurations(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+fooMonitoringConfigsPath, pagedHandler(t, "500",
+			func(w http.ResponseWriter) { writeJSON(w, http.StatusOK, apiResponse1) },
+			func(w http.ResponseWriter) {
+				writeJSON(w, http.StatusInternalServerError, "Some error message from the server")
 			},
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusInternalServerError, ResponseBody: "Some error message from the server"}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		))
+		client := newTestClient(t, mux)
 
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "com.dynatrace.extension.foo", "")
 
@@ -422,10 +370,7 @@ func TestListMonitoringConfigurations(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyTestClient(t)
 
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "com.dynatrace.extension.foo", "")
 
@@ -434,17 +379,11 @@ func TestListMonitoringConfigurations(t *testing.T) {
 	})
 
 	t.Run("errors if JSON unmarshalling fails", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: `invalid json`}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+fooMonitoringConfigsPath, func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, `invalid json`)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "com.dynatrace.extension.foo", "")
 
@@ -457,18 +396,11 @@ func TestGetEnvironmentConfiguration(t *testing.T) {
 	t.Run("successfully returns environment configuration", func(t *testing.T) {
 		getResponse := `{"version": "1.2.3"}`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions/com.dynatrace.extension.foo/environment-configuration", req.URL.Path)
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: getResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+fooPath+"/environment-configuration", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, getResponse)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.GetEnvironmentConfiguration(t.Context(), "com.dynatrace.extension.foo")
 
@@ -495,17 +427,11 @@ func TestGetEnvironmentConfiguration(t *testing.T) {
   }
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusNotFound, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+extensionsPath+"/com.dynatrace.extension.unknown/environment-configuration", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusNotFound, errorResponse)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.GetEnvironmentConfiguration(t.Context(), "com.dynatrace.extension.unknown")
 
@@ -517,10 +443,7 @@ func TestGetEnvironmentConfiguration(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyTestClient(t)
 
 		resp, err := client.GetEnvironmentConfiguration(t.Context(), "com.dynatrace.extension.foo")
 
@@ -533,18 +456,11 @@ func TestGetMonitoringConfiguration(t *testing.T) {
 	t.Run("successfully returns monitoring configuration for requested IDs", func(t *testing.T) {
 		getResponse := `{"objectId": "config-id-1", "value": {"enabled": true}}`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions/com.dynatrace.extension.foo/monitoring-configurations/config-id-1", req.URL.Path)
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: getResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+fooMonitoringConfigsPath+"/config-id-1", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, getResponse)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.GetMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1")
 
@@ -580,17 +496,11 @@ func TestGetMonitoringConfiguration(t *testing.T) {
   }
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusNotFound, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+fooMonitoringConfigsPath+"/false_ID", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusNotFound, errorResponse)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.GetMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "false_ID")
 
@@ -602,10 +512,7 @@ func TestGetMonitoringConfiguration(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyTestClient(t)
 
 		resp, err := client.GetMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1")
 
@@ -618,20 +525,13 @@ func TestCreateMonitoringConfiguration(t *testing.T) {
 	given := `{"value": {"enabled": true, "description": "my config"}}`
 
 	t.Run("successfully creates a monitoring configuration", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions/com.dynatrace.extension.foo/monitoring-configurations", req.URL.Path)
-					requestBody, _ := io.ReadAll(req.Body)
-					require.JSONEq(t, given, string(requestBody))
-					return testutils.Response{ResponseCode: http.StatusCreated, ResponseBody: `{"objectId": "new-config-id"}`}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST "+fooMonitoringConfigsPath, func(w http.ResponseWriter, r *http.Request) {
+			requestBody, _ := io.ReadAll(r.Body)
+			require.JSONEq(t, given, string(requestBody))
+			writeJSON(w, http.StatusCreated, `{"objectId": "new-config-id"}`)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.CreateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", []byte(given))
 
@@ -657,17 +557,11 @@ func TestCreateMonitoringConfiguration(t *testing.T) {
   }
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusBadRequest, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST "+fooMonitoringConfigsPath, func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusBadRequest, errorResponse)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.CreateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", []byte(given))
 
@@ -679,10 +573,7 @@ func TestCreateMonitoringConfiguration(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyTestClient(t)
 
 		resp, err := client.CreateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", []byte(given))
 
@@ -695,20 +586,13 @@ func TestUpdateMonitoringConfiguration(t *testing.T) {
 	given := `{"value": {"enabled": false, "description": "updated config"}}`
 
 	t.Run("successfully updates a monitoring configuration", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				PUT: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions/com.dynatrace.extension.foo/monitoring-configurations/config-id-1", req.URL.Path)
-					requestBody, _ := io.ReadAll(req.Body)
-					require.JSONEq(t, given, string(requestBody))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: `{"objectId": "config-id-1"}`}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("PUT "+fooMonitoringConfigsPath+"/config-id-1", func(w http.ResponseWriter, r *http.Request) {
+			requestBody, _ := io.ReadAll(r.Body)
+			require.JSONEq(t, given, string(requestBody))
+			writeJSON(w, http.StatusOK, `{"objectId": "config-id-1"}`)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.UpdateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1", []byte(given))
 
@@ -743,17 +627,11 @@ func TestUpdateMonitoringConfiguration(t *testing.T) {
   }
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				PUT: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusNotFound, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("PUT "+fooMonitoringConfigsPath+"/false_ID", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusNotFound, errorResponse)
+		})
+		client := newTestClient(t, mux)
 
 		resp, err := client.UpdateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "false_ID", []byte(given))
 
@@ -765,10 +643,7 @@ func TestUpdateMonitoringConfiguration(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyTestClient(t)
 
 		resp, err := client.UpdateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1", []byte(given))
 
@@ -779,18 +654,11 @@ func TestUpdateMonitoringConfiguration(t *testing.T) {
 
 func TestDeleteMonitoringConfiguration(t *testing.T) {
 	t.Run("successfully deletes a monitoring configuration", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/extensions/v2/extensions/com.dynatrace.extension.foo/monitoring-configurations/config-id-1", req.URL.Path)
-					return testutils.Response{ResponseCode: http.StatusNoContent}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE "+fooMonitoringConfigsPath+"/config-id-1", func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})
+		client := newTestClient(t, mux)
 
 		err := client.DeleteMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1")
 
@@ -821,17 +689,11 @@ func TestDeleteMonitoringConfiguration(t *testing.T) {
   }
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusNotFound, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE "+fooMonitoringConfigsPath+"/false_ID", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusNotFound, errorResponse)
+		})
+		client := newTestClient(t, mux)
 
 		err := client.DeleteMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "false_ID")
 
@@ -842,10 +704,7 @@ func TestDeleteMonitoringConfiguration(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := extensions.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyTestClient(t)
 
 		err := client.DeleteMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1")
 

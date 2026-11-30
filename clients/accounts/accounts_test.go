@@ -18,6 +18,8 @@ package accounts_test
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -25,25 +27,20 @@ import (
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api/rest"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/clients/accounts"
 	accountmanagement "github.com/dynatrace/dynatrace-configuration-as-code-core/gen/account_management"
-	"github.com/dynatrace/dynatrace-configuration-as-code-core/testutils"
 )
 
 func TestNewClient(t *testing.T) {
-	responses := []testutils.ResponseDef{
-		{
-			GET: func(t *testing.T, req *http.Request) testutils.Response {
-				return testutils.Response{
-					ResponseCode: http.StatusOK,
-					ResponseBody: `{"enabled": true, "allowWebhookOverride": true}`,
-				}
-			},
-		},
-	}
-
-	server := testutils.NewHTTPTestServer(t, responses)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /env/v1/accounts/account-uuid/environments/env-uuid/ip-allowlist", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"enabled": true, "allowWebhookOverride": true}`))
+	})
+	server := httptest.NewServer(mux)
 	defer server.Close()
 
-	client := accounts.NewClient(rest.NewClient(server.URL(), server.Client()))
+	u, _ := url.Parse(server.URL)
+	client := accounts.NewClient(rest.NewClient(u, server.Client()))
 
 	data, resp, err := client.EnvironmentManagementAPI.GetConfig(t.Context(), "account-uuid", "env-uuid").Execute()
 	assert.NotNil(t, resp)

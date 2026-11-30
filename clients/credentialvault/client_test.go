@@ -17,6 +17,7 @@ package credentialvault_test
 import (
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 
@@ -34,14 +35,43 @@ func TestNewClient(t *testing.T) {
 	require.IsType(t, credentialvault.Client{}, *actual)
 }
 
-const nextPageKeyParam = "page-key"
-const pageSizeParam = "page-size"
-const errorResponse = `{
+const (
+	entriesPath      = "/platform/credential-vault/v1/entries"
+	nextPageKeyParam = "page-key"
+	pageSizeParam    = "page-size"
+	errorResponse    = `{
   "error": {
     "code": 400,
     "message": "Invalid request body"
   }
 }`
+)
+
+// newClient starts a test server backed by mux and returns a client pointing at it.
+func newClient(t *testing.T, mux *http.ServeMux) *credentialvault.Client {
+	t.Helper()
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	u, _ := url.Parse(server.URL)
+	return credentialvault.NewClient(rest.NewClient(u, server.Client()))
+}
+
+// newFaultyClient returns a client whose HTTP transport always fails.
+func newFaultyClient(t *testing.T) *credentialvault.Client {
+	t.Helper()
+	server := httptest.NewServer(http.NewServeMux())
+	t.Cleanup(server.Close)
+
+	u, _ := url.Parse(server.URL)
+	return credentialvault.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
+}
+
+func writeJSON(w http.ResponseWriter, status int, body string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write([]byte(body))
+}
 
 func TestList(t *testing.T) {
 	t.Run("successfully returns all credential vault entries across multiple pages", func(t *testing.T) {
@@ -59,28 +89,20 @@ func TestList(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/credential-vault/v1/entries", req.URL.Path)
-					require.Equal(t, "500", req.URL.Query().Get(pageSizeParam))
-					require.Equal(t, "", req.URL.Query().Get(nextPageKeyParam))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/credential-vault/v1/entries", req.URL.Path)
-					require.Equal(t, "key_for_next_page", req.URL.Query().Get(nextPageKeyParam))
-					require.Equal(t, "", req.URL.Query().Get(pageSizeParam))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse2}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+entriesPath, func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Query().Get(nextPageKeyParam) {
+			case "":
+				require.Equal(t, "500", r.URL.Query().Get(pageSizeParam))
+				writeJSON(w, http.StatusOK, apiResponse1)
+			case "key_for_next_page":
+				require.Equal(t, "", r.URL.Query().Get(pageSizeParam))
+				writeJSON(w, http.StatusOK, apiResponse2)
+			default:
+				t.Errorf("unexpected page key: %s", r.URL.Query().Get(nextPageKeyParam))
+			}
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.List(t.Context(), credentialvault.ListOptions{})
 
@@ -91,24 +113,18 @@ func TestList(t *testing.T) {
 	})
 
 	t.Run("sends all filters as query parameters", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, url.Values{
-						"type":        {"TOKEN"},
-						"name":        {`"my name"`},
-						"user":        {"my-user"},
-						"scope":       {"my-scope"},
-						pageSizeParam: {"500"},
-					}, req.URL.Query())
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: `{"credentials": []}`}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+entriesPath, func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, url.Values{
+				"type":        {"TOKEN"},
+				"name":        {`"my name"`},
+				"user":        {"my-user"},
+				"scope":       {"my-scope"},
+				pageSizeParam: {"500"},
+			}, r.URL.Query())
+			writeJSON(w, http.StatusOK, `{"credentials": []}`)
+		})
+		client := newClient(t, mux)
 
 		_, err := client.List(t.Context(), credentialvault.ListOptions{Type: "TOKEN", Name: `"my name"`, User: "my-user", Scope: "my-scope"})
 
@@ -116,21 +132,15 @@ func TestList(t *testing.T) {
 	})
 
 	t.Run("omits empty filters from query parameters", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, url.Values{
-						"scope":       {"my-scope"},
-						pageSizeParam: {"500"},
-					}, req.URL.Query())
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: `{"credentials": []}`}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+entriesPath, func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, url.Values{
+				"scope":       {"my-scope"},
+				pageSizeParam: {"500"},
+			}, r.URL.Query())
+			writeJSON(w, http.StatusOK, `{"credentials": []}`)
+		})
+		client := newClient(t, mux)
 
 		_, err := client.List(t.Context(), credentialvault.ListOptions{Scope: "my-scope"})
 
@@ -138,27 +148,23 @@ func TestList(t *testing.T) {
 	})
 
 	t.Run("sends only page key on subsequent pages when filtering", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: `{"nextPageKey": "key_for_next_page", "credentials": []}`}
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					assert.Equal(t, url.Values{nextPageKeyParam: {"key_for_next_page"}}, req.URL.Query())
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: `{"credentials": []}`}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		calls := 0
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+entriesPath, func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			if r.URL.Query().Get(nextPageKeyParam) == "" {
+				writeJSON(w, http.StatusOK, `{"nextPageKey": "key_for_next_page", "credentials": []}`)
+				return
+			}
+			assert.Equal(t, url.Values{nextPageKeyParam: {"key_for_next_page"}}, r.URL.Query())
+			writeJSON(w, http.StatusOK, `{"credentials": []}`)
+		})
+		client := newClient(t, mux)
 
 		_, err := client.List(t.Context(), credentialvault.ListOptions{Type: "TOKEN"})
 
 		assert.NoError(t, err)
+		assert.Equal(t, 2, calls)
 	})
 
 	t.Run("errors if can't execute all calls successfully", func(t *testing.T) {
@@ -170,22 +176,15 @@ func TestList(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
-			},
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusInternalServerError, ResponseBody: "Some error message from the server"}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+entriesPath, func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get(nextPageKeyParam) == "" {
+				writeJSON(w, http.StatusOK, apiResponse1)
+				return
+			}
+			writeJSON(w, http.StatusInternalServerError, "Some error message from the server")
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.List(t.Context(), credentialvault.ListOptions{})
 
@@ -196,10 +195,7 @@ func TestList(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyClient(t)
 
 		resp, err := client.List(t.Context(), credentialvault.ListOptions{})
 
@@ -208,17 +204,11 @@ func TestList(t *testing.T) {
 	})
 
 	t.Run("errors if JSON unmarshalling fails", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: `invalid json`}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+entriesPath, func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusOK, `invalid json`)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.List(t.Context(), credentialvault.ListOptions{})
 
@@ -231,18 +221,11 @@ func TestGet(t *testing.T) {
 	t.Run("successfully returns a credential vault entry for the requested ID", func(t *testing.T) {
 		getResponse := `{"name": "my-name", "id": "my-id"}`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/credential-vault/v1/entries/my-id", req.URL.Path)
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: getResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+entriesPath+"/my-id", func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusOK, getResponse)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Get(t.Context(), "my-id")
 
@@ -262,17 +245,11 @@ func TestGet(t *testing.T) {
 	})
 
 	t.Run("errors if credential vault entry with ID doesn't exist on server", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusNotFound, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+entriesPath+"/false_ID", func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusNotFound, errorResponse)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Get(t.Context(), "false_ID")
 
@@ -284,10 +261,7 @@ func TestGet(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyClient(t)
 
 		resp, err := client.Get(t.Context(), "my-id")
 
@@ -300,20 +274,13 @@ func TestCreate(t *testing.T) {
 	given := `{"name": "my-name"}`
 
 	t.Run("successfully creates a credential vault entry", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/credential-vault/v1/entries", req.URL.Path)
-					requestBody, _ := io.ReadAll(req.Body)
-					require.JSONEq(t, given, string(requestBody))
-					return testutils.Response{ResponseCode: http.StatusCreated, ResponseBody: `{"id": "new-id"}`}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST "+entriesPath, func(w http.ResponseWriter, r *http.Request) {
+			requestBody, _ := io.ReadAll(r.Body)
+			require.JSONEq(t, given, string(requestBody))
+			writeJSON(w, http.StatusCreated, `{"id": "new-id"}`)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Create(t.Context(), []byte(given))
 
@@ -323,18 +290,11 @@ func TestCreate(t *testing.T) {
 	})
 
 	t.Run("errors if server returns an error", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusBadRequest, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST "+entriesPath, func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusBadRequest, errorResponse)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Create(t.Context(), []byte(given))
 
@@ -346,10 +306,7 @@ func TestCreate(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyClient(t)
 
 		resp, err := client.Create(t.Context(), []byte(given))
 
@@ -362,20 +319,13 @@ func TestUpdate(t *testing.T) {
 	given := `{"name": "updated"}`
 
 	t.Run("successfully updates a credential vault entry", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				PUT: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/credential-vault/v1/entries/my-id", req.URL.Path)
-					requestBody, _ := io.ReadAll(req.Body)
-					require.JSONEq(t, given, string(requestBody))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: `{}`}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("PUT "+entriesPath+"/my-id", func(w http.ResponseWriter, r *http.Request) {
+			requestBody, _ := io.ReadAll(r.Body)
+			require.JSONEq(t, given, string(requestBody))
+			writeJSON(w, http.StatusOK, `{}`)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Update(t.Context(), "my-id", []byte(given))
 
@@ -394,17 +344,11 @@ func TestUpdate(t *testing.T) {
 	})
 
 	t.Run("errors if server returns an error", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				PUT: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusNotFound, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("PUT "+entriesPath+"/false_ID", func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusNotFound, errorResponse)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Update(t.Context(), "false_ID", []byte(given))
 
@@ -416,10 +360,7 @@ func TestUpdate(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyClient(t)
 
 		resp, err := client.Update(t.Context(), "my-id", []byte(given))
 
@@ -430,18 +371,11 @@ func TestUpdate(t *testing.T) {
 
 func TestDelete(t *testing.T) {
 	t.Run("successfully deletes a credential vault entry", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/credential-vault/v1/entries/my-id", req.URL.Path)
-					return testutils.Response{ResponseCode: http.StatusNoContent}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE "+entriesPath+"/my-id", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})
+		client := newClient(t, mux)
 
 		_, err := client.Delete(t.Context(), "my-id")
 
@@ -457,17 +391,11 @@ func TestDelete(t *testing.T) {
 	})
 
 	t.Run("errors if credential vault entry with ID doesn't exist on server", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusNotFound, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE "+entriesPath+"/false_ID", func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusNotFound, errorResponse)
+		})
+		client := newClient(t, mux)
 
 		_, err := client.Delete(t.Context(), "false_ID")
 
@@ -478,10 +406,7 @@ func TestDelete(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := credentialvault.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyClient(t)
 
 		_, err := client.Delete(t.Context(), "my-id")
 
