@@ -17,6 +17,8 @@ package directshares_test
 import (
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -66,26 +68,22 @@ func TestList(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares", req.URL.Path)
-					require.Equal(t, "", req.URL.Query().Get("page-key"))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares", req.URL.Path)
-					require.Equal(t, "key_for_next_page", req.URL.Query().Get("page-key"))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse2}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/document/v1/direct-shares", func(w http.ResponseWriter, r *http.Request) {
+			switch v := r.URL.Query().Get("page-key"); v {
+			case "":
+				testutils.WriteJSON(w, http.StatusOK, apiResponse1)
+			case "key_for_next_page":
+				testutils.WriteJSON(w, http.StatusOK, apiResponse2)
+			default:
+				t.Errorf("unexpected page-key: %s", v)
+			}
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.List(t.Context())
 
@@ -113,24 +111,19 @@ func TestList(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares", req.URL.Path)
-					require.Equal(t, "", req.URL.Query().Get("page-key"))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
-			},
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusInternalServerError, ResponseBody: "Some error message from the server"}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/document/v1/direct-shares", func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get("page-key") == "" {
+				testutils.WriteJSON(w, http.StatusOK, apiResponse1)
+				return
+			}
+			testutils.WriteJSON(w, http.StatusInternalServerError, "Some error message from the server")
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.List(t.Context())
 
@@ -141,10 +134,11 @@ func TestList(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
+		server := httptest.NewServer(testutils.NoCallsMux(t))
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
 
 		resp, err := client.List(t.Context())
 
@@ -153,20 +147,15 @@ func TestList(t *testing.T) {
 	})
 
 	t.Run("errors if JSON unmarshaling fails", func(t *testing.T) {
-		invalidJSONResponse := `invalid json`
-
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares", req.URL.Path)
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: invalidJSONResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/document/v1/direct-shares", func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusOK, `invalid json`)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.List(t.Context())
 
@@ -189,18 +178,15 @@ func TestGet(t *testing.T) {
   "groupCount": 2
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares/direct-share-id-1", req.URL.Path)
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: getResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/document/v1/direct-shares/direct-share-id-1", func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusOK, getResponse)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.Get(t.Context(), "direct-share-id-1")
 
@@ -228,17 +214,15 @@ func TestGet(t *testing.T) {
   }
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusNotFound, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/document/v1/direct-shares/false_ID", func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusNotFound, errorResponse)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.Get(t.Context(), "false_ID")
 
@@ -251,10 +235,11 @@ func TestGet(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
+		server := httptest.NewServer(testutils.NoCallsMux(t))
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
 
 		resp, err := client.Get(t.Context(), "some-id")
 
@@ -285,26 +270,22 @@ func TestGetRecipients(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares/direct-share-id-1/recipients", req.URL.Path)
-					require.Equal(t, "", req.URL.Query().Get("page-key"))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares/direct-share-id-1/recipients", req.URL.Path)
-					require.Equal(t, "key_for_next_page", req.URL.Query().Get("page-key"))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse2}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/document/v1/direct-shares/direct-share-id-1/recipients", func(w http.ResponseWriter, r *http.Request) {
+			switch v := r.URL.Query().Get("page-key"); v {
+			case "":
+				testutils.WriteJSON(w, http.StatusOK, apiResponse1)
+			case "key_for_next_page":
+				testutils.WriteJSON(w, http.StatusOK, apiResponse2)
+			default:
+				t.Errorf("unexpected page-key: %s", v)
+			}
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.GetRecipients(t.Context(), "direct-share-id-1")
 
@@ -335,24 +316,19 @@ func TestGetRecipients(t *testing.T) {
   ]
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares/direct-share-id-1/recipients", req.URL.Path)
-					require.Equal(t, "", req.URL.Query().Get("page-key"))
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: apiResponse1}
-				},
-			},
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusInternalServerError, ResponseBody: "Some error message from the server"}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/document/v1/direct-shares/direct-share-id-1/recipients", func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get("page-key") == "" {
+				testutils.WriteJSON(w, http.StatusOK, apiResponse1)
+				return
+			}
+			testutils.WriteJSON(w, http.StatusInternalServerError, "Some error message from the server")
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.GetRecipients(t.Context(), "direct-share-id-1")
 
@@ -370,17 +346,15 @@ func TestGetRecipients(t *testing.T) {
   }
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusNotFound, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/document/v1/direct-shares/false_ID/recipients", func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusNotFound, errorResponse)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.GetRecipients(t.Context(), "false_ID")
 
@@ -393,10 +367,11 @@ func TestGetRecipients(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
+		server := httptest.NewServer(testutils.NoCallsMux(t))
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
 
 		resp, err := client.GetRecipients(t.Context(), "some-id")
 
@@ -405,20 +380,15 @@ func TestGetRecipients(t *testing.T) {
 	})
 
 	t.Run("errors if JSON unmarshaling fails", func(t *testing.T) {
-		invalidJSONResponse := `invalid json`
-
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares/direct-share-id-1/recipients", req.URL.Path)
-					return testutils.Response{ResponseCode: http.StatusOK, ResponseBody: invalidJSONResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/document/v1/direct-shares/direct-share-id-1/recipients", func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusOK, `invalid json`)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.GetRecipients(t.Context(), "direct-share-id-1")
 		assert.Empty(t, resp)
@@ -429,20 +399,17 @@ func TestAddRecipients(t *testing.T) {
 	t.Run("successfully adds recipients for given ID", func(t *testing.T) {
 		given := `{"recipients":[{"type":"user","id":"user-id-1"}]}`
 
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares/direct-share-id-1/recipients/add", req.URL.Path)
-					requestBody, _ := io.ReadAll(req.Body)
-					require.JSONEq(t, given, string(requestBody))
-					return testutils.Response{ResponseCode: http.StatusOK}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /platform/document/v1/direct-shares/direct-share-id-1/recipients/add", func(w http.ResponseWriter, r *http.Request) {
+			requestBody, _ := io.ReadAll(r.Body)
+			require.JSONEq(t, given, string(requestBody))
+			w.WriteHeader(http.StatusOK)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		err := client.AddRecipients(t.Context(), "direct-share-id-1", []byte(given))
 
@@ -465,17 +432,15 @@ func TestAddRecipients(t *testing.T) {
   }
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusNotFound, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /platform/document/v1/direct-shares/false_ID/recipients/add", func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusNotFound, errorResponse)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		err := client.AddRecipients(t.Context(), "false_ID", []byte(`{}`))
 
@@ -486,10 +451,11 @@ func TestAddRecipients(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
+		server := httptest.NewServer(testutils.NoCallsMux(t))
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
 
 		err := client.AddRecipients(t.Context(), "some-id", []byte(`{}`))
 
@@ -501,20 +467,17 @@ func TestRemoveRecipients(t *testing.T) {
 	t.Run("successfully removes recipients for given ID", func(t *testing.T) {
 		given := `{"ids":["user-id-1"]}`
 
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares/direct-share-id-1/recipients/remove", req.URL.Path)
-					requestBody, _ := io.ReadAll(req.Body)
-					require.JSONEq(t, given, string(requestBody))
-					return testutils.Response{ResponseCode: http.StatusOK}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /platform/document/v1/direct-shares/direct-share-id-1/recipients/remove", func(w http.ResponseWriter, r *http.Request) {
+			requestBody, _ := io.ReadAll(r.Body)
+			require.JSONEq(t, given, string(requestBody))
+			w.WriteHeader(http.StatusOK)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		err := client.RemoveRecipients(t.Context(), "direct-share-id-1", []byte(given))
 
@@ -537,17 +500,15 @@ func TestRemoveRecipients(t *testing.T) {
   }
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusForbidden, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /platform/document/v1/direct-shares/false_ID/recipients/remove", func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusForbidden, errorResponse)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		err := client.RemoveRecipients(t.Context(), "false_ID", []byte(`{}`))
 
@@ -558,10 +519,11 @@ func TestRemoveRecipients(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
+		server := httptest.NewServer(testutils.NoCallsMux(t))
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
 
 		err := client.RemoveRecipients(t.Context(), "some-id", []byte(`{}`))
 
@@ -582,20 +544,17 @@ func TestCreate(t *testing.T) {
 }`
 
 	t.Run("successfully creates a direct share", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares", req.URL.Path)
-					requestBody, _ := io.ReadAll(req.Body)
-					require.JSONEq(t, given, string(requestBody))
-					return testutils.Response{ResponseCode: http.StatusCreated}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /platform/document/v1/direct-shares", func(w http.ResponseWriter, r *http.Request) {
+			requestBody, _ := io.ReadAll(r.Body)
+			require.JSONEq(t, given, string(requestBody))
+			w.WriteHeader(http.StatusCreated)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		actual, err := client.Create(t.Context(), []byte(given))
 
@@ -612,17 +571,15 @@ func TestCreate(t *testing.T) {
 	  }
 	}`
 
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusBadRequest, ResponseBody: errorResponse}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /platform/document/v1/direct-shares", func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusBadRequest, errorResponse)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		actual, err := client.Create(t.Context(), []byte(given))
 
@@ -634,10 +591,11 @@ func TestCreate(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
+		server := httptest.NewServer(testutils.NoCallsMux(t))
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
 
 		actual, err := client.Create(t.Context(), []byte(given))
 		assert.Empty(t, actual)
@@ -647,18 +605,15 @@ func TestCreate(t *testing.T) {
 
 func TestDelete(t *testing.T) {
 	t.Run("successfully deletes entity with ID from server", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					require.Equal(t, "/platform/document/v1/direct-shares/direct-share-id-1", req.URL.Path)
-					return testutils.Response{ResponseCode: http.StatusNoContent}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE /platform/document/v1/direct-shares/direct-share-id-1", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		err := client.Delete(t.Context(), "direct-share-id-1")
 
@@ -681,17 +636,15 @@ func TestDelete(t *testing.T) {
   }
 }`
 
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, _ *http.Request) testutils.Response {
-					return testutils.Response{ResponseCode: http.StatusNotFound, ResponseBody: get404Response}
-				},
-			},
-		}
-		server := testutils.NewHTTPTestServer(t, responses)
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE /platform/document/v1/direct-shares/false_ID", func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusNotFound, get404Response)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.Client()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, server.Client()))
 
 		err := client.Delete(t.Context(), "false_ID")
 
@@ -702,10 +655,11 @@ func TestDelete(t *testing.T) {
 	})
 
 	t.Run("errors if HTTP request fails", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
+		server := httptest.NewServer(testutils.NoCallsMux(t))
 		defer server.Close()
 
-		client := directshares.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		u, _ := url.Parse(server.URL)
+		client := directshares.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
 
 		err := client.Delete(t.Context(), "some-id")
 		require.ErrorAs(t, err, &api.ClientError{})

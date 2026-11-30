@@ -35,15 +35,41 @@ import (
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/testutils"
 )
 
+const (
+	workflowsPath         = "/platform/automation/v1/workflows"
+	businessCalendarsPath = "/platform/automation/v1/business-calendars"
+	testID                = "91cc8988-2223-404a-a3f5-5f1a839ecd45"
+	workflowPath          = workflowsPath + "/" + testID
+	businessCalendarPath  = businessCalendarsPath + "/" + testID
+)
+
+// newClient returns a client talking to a test server that serves mux.
+func newClient(t *testing.T, mux *http.ServeMux, opts ...rest.Option) *automation.Client {
+	t.Helper()
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	u, err := url.Parse(server.URL)
+	require.NoError(t, err)
+	return automation.NewClient(rest.NewClient(u, server.Client(), opts...))
+}
+
+// newFaultyClient returns a client whose HTTP transport always fails.
+func newFaultyClient(t *testing.T) *automation.Client {
+	t.Helper()
+	server := httptest.NewServer(testutils.NoCallsMux(t))
+	t.Cleanup(server.Close)
+
+	u, err := url.Parse(server.URL)
+	require.NoError(t, err)
+	return automation.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
+}
+
 func TestAutomationClient_Get(t *testing.T) {
 	const payload = `{ "id" : "91cc8988-2223-404a-a3f5-5f1a839ecd45", "data" : "some-data1" }`
 
 	t.Run("Get - no ID given", func(t *testing.T) {
-		responses := []testutils.ResponseDef{}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
+		client := newClient(t, testutils.NoCallsMux(t))
 
 		resp, err := client.Get(t.Context(), automation.Workflows, "")
 		assert.Zero(t, resp)
@@ -51,116 +77,62 @@ func TestAutomationClient_Get(t *testing.T) {
 	})
 
 	t.Run("GET - OK", func(t *testing.T) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+workflowPath, func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusOK, payload)
+		})
+		client := newClient(t, mux)
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Contains(t, req.URL.Path, "/91cc8988-2223-404a-a3f5-5f1a839ecd45")
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
-
-		resp, err := client.Get(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
+		resp, err := client.Get(t.Context(), automation.Workflows, testID)
 		assert.NotNil(t, resp)
 		assert.Equal(t, payload, string(resp.Data))
 		require.NoError(t, err)
 	})
 
 	t.Run("GET - Invalid ID does not retry", func(t *testing.T) {
+		calls := 0
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+workflowPath, func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			testutils.WriteJSON(w, http.StatusBadRequest, payload)
+		})
+		client := newClient(t, mux, rest.WithRetryOptions(&rest.RetryOptions{MaxRetries: 10, ShouldRetryFunc: rest.RetryIfTooManyRequestsOrServiceUnavailable}))
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusBadRequest,
-						ResponseBody: payload,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client(), rest.WithRetryOptions(&rest.RetryOptions{MaxRetries: 10, ShouldRetryFunc: rest.RetryIfTooManyRequestsOrServiceUnavailable})))
-
-		resp, err := client.Get(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
+		resp, err := client.Get(t.Context(), automation.Workflows, testID)
 		assert.Zero(t, resp)
 		require.Error(t, err)
+		assert.Equal(t, 1, calls)
 	})
 
 	t.Run("GET - Unable to make HTTP call", func(t *testing.T) {
+		client := newFaultyClient(t)
 
-		responses := []testutils.ResponseDef{}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
-
-		resp, err := client.Get(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
+		resp, err := client.Get(t.Context(), automation.Workflows, testID)
 		assert.Zero(t, resp)
 		require.Error(t, err)
 	})
 
 	t.Run("GET - OK - BusinessCalendars uses default path without export", func(t *testing.T) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+businessCalendarPath, func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusOK, payload)
+		})
+		client := newClient(t, mux)
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Contains(t, req.URL.Path, "/91cc8988-2223-404a-a3f5-5f1a839ecd45")
-					assert.NotContains(t, req.URL.Path, "/export")
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
-
-		resp, err := client.Get(t.Context(), automation.BusinessCalendars, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
+		resp, err := client.Get(t.Context(), automation.BusinessCalendars, testID)
 		assert.NotNil(t, resp)
 		assert.Equal(t, payload, string(resp.Data))
 		require.NoError(t, err)
 	})
 
 	t.Run("GET - API Call returned with != 2xx", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusBadRequest,
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Contains(t, req.URL.Path, "/91cc8988-2223-404a-a3f5-5f1a839ecd45")
-				},
-			},
-		}
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+workflowPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+		})
+		client := newClient(t, mux)
 
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
-
-		resp, err := client.Get(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
+		resp, err := client.Get(t.Context(), automation.Workflows, testID)
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
@@ -173,21 +145,11 @@ func TestAutomationClient_Create(t *testing.T) {
 	const payload = `{ "id" : "91cc8988-2223-404a-a3f5-5f1a839ecd45", "data" : "some-data1" }`
 
 	t.Run("Create  - OK", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusCreated,
-						ResponseBody: payload,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST "+workflowsPath, func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusCreated, payload)
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Create(t.Context(), automation.Workflows, []byte(payload))
 		assert.NotNil(t, resp)
@@ -196,21 +158,11 @@ func TestAutomationClient_Create(t *testing.T) {
 	})
 
 	t.Run("Create - HTTP PUT returns non 2xx", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-						ResponseBody: "{}"}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST "+workflowsPath, func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusInternalServerError, "{}")
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.Create(t.Context(), automation.Workflows, []byte(payload))
 
@@ -221,22 +173,7 @@ func TestAutomationClient_Create(t *testing.T) {
 	})
 
 	t.Run("Create - Unable to make HTTP POST call", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				POST: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusCreated,
-						ResponseBody: payload,
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyClient(t)
 
 		resp, err := client.Create(t.Context(), automation.Workflows, []byte(payload))
 		assert.Zero(t, resp)
@@ -248,11 +185,7 @@ func TestAutomationClient_Update(t *testing.T) {
 	const payload = `{ "id" : "91cc8988-2223-404a-a3f5-5f1a839ecd45", "data" : "some-data1" }`
 
 	t.Run("Update - no ID given", func(t *testing.T) {
-		responses := make([]testutils.ResponseDef, 0)
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
+		client := newClient(t, testutils.NoCallsMux(t))
 
 		resp, err := client.Update(t.Context(), automation.Workflows, "", []byte(payload))
 		assert.Zero(t, resp)
@@ -260,65 +193,37 @@ func TestAutomationClient_Update(t *testing.T) {
 	})
 
 	t.Run("Update  - try with adminAccess -if fails try without - OK", func(t *testing.T) {
+		calls := 0
+		mux := http.NewServeMux()
+		mux.HandleFunc("PUT "+workflowPath, func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			adminAccessQP := r.URL.Query()["adminAccess"]
+			status := http.StatusOK
+			if calls == 1 {
+				assert.Equal(t, []string{"true"}, adminAccessQP)
+				status = http.StatusForbidden
+			} else {
+				assert.Empty(t, adminAccessQP)
+			}
+			testutils.WriteJSON(w, status, payload)
+		})
+		client := newClient(t, mux)
 
-		responses := []testutils.ResponseDef{
-			{
-				PUT: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusForbidden,
-						ResponseBody: payload,
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					adminAccessQP := req.URL.Query()["adminAccess"]
-					assert.Len(t, adminAccessQP, 1)
-					assert.Equal(t, "true", adminAccessQP[0])
-				},
-			},
-			{
-				PUT: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payload,
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					adminAccessQP := req.URL.Query()["adminAccess"]
-					assert.Len(t, adminAccessQP, 0)
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
-
-		resp, err := client.Update(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45", []byte(payload))
+		resp, err := client.Update(t.Context(), automation.Workflows, testID, []byte(payload))
 		assert.NotNil(t, resp)
 		assert.Equal(t, payload, string(resp.Data))
 		require.NoError(t, err)
+		assert.Equal(t, 2, calls)
 	})
 
 	t.Run("Update - HTTP PUT returns non 2xx", func(t *testing.T) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("PUT "+workflowPath, func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusInternalServerError, "{}")
+		})
+		client := newClient(t, mux)
 
-		responses := []testutils.ResponseDef{
-			{
-				PUT: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-						ResponseBody: "{}",
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
-
-		resp, err := client.Update(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45", []byte(payload))
+		resp, err := client.Update(t.Context(), automation.Workflows, testID, []byte(payload))
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
@@ -327,35 +232,17 @@ func TestAutomationClient_Update(t *testing.T) {
 	})
 
 	t.Run("Update - HTTP PUT call is not possible", func(t *testing.T) {
+		client := newFaultyClient(t)
 
-		responses := []testutils.ResponseDef{
-			{
-				PUT: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-						ResponseBody: "{}",
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
-
-		resp, err := client.Update(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45", []byte(payload))
+		resp, err := client.Update(t.Context(), automation.Workflows, testID, []byte(payload))
 
 		assert.Zero(t, resp)
 		require.Error(t, err)
 	})
 
 	t.Run("Update - Fails if payload is invalid", func(t *testing.T) {
-		server := testutils.NewHTTPTestServer(t, []testutils.ResponseDef{})
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
-		_, err := client.Update(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45", []byte("invalid data"))
+		client := newFaultyClient(t)
+		_, err := client.Update(t.Context(), automation.Workflows, testID, []byte("invalid data"))
 
 		assert.ErrorContains(t, err, "unable to remove id field")
 	})
@@ -363,11 +250,7 @@ func TestAutomationClient_Update(t *testing.T) {
 
 func TestAutomationClient_Delete(t *testing.T) {
 	t.Run("Delete - no ID given", func(t *testing.T) {
-		responses := []testutils.ResponseDef{}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
+		client := newClient(t, testutils.NoCallsMux(t))
 
 		resp, err := client.Delete(t.Context(), automation.Workflows, "")
 		assert.Zero(t, resp)
@@ -375,11 +258,7 @@ func TestAutomationClient_Delete(t *testing.T) {
 	})
 
 	t.Run("Delete - HTTP Call fails", func(t *testing.T) {
-		responses := []testutils.ResponseDef{}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyClient(t)
 
 		resp, err := client.Delete(t.Context(), automation.Workflows, "")
 		assert.Zero(t, resp)
@@ -387,113 +266,60 @@ func TestAutomationClient_Delete(t *testing.T) {
 	})
 
 	t.Run("Delete - adminAccess query parameter set", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: "{}",
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					adminAccessQP := req.URL.Query()["adminAccess"]
-					assert.Len(t, adminAccessQP, 1)
-					assert.Equal(t, "true", adminAccessQP[0])
-
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: "{}",
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					adminAccessQP := req.URL.Query()["adminAccess"]
-					assert.Nil(t, adminAccessQP)
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
-		_, _ = client.Delete(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
-		_, _ = client.Delete(t.Context(), automation.BusinessCalendars, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE "+workflowPath, func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, []string{"true"}, r.URL.Query()["adminAccess"])
+			testutils.WriteJSON(w, http.StatusOK, "{}")
+		})
+		mux.HandleFunc("DELETE "+businessCalendarPath, func(w http.ResponseWriter, r *http.Request) {
+			assert.Nil(t, r.URL.Query()["adminAccess"])
+			testutils.WriteJSON(w, http.StatusOK, "{}")
+		})
+		client := newClient(t, mux)
+		_, err := client.Delete(t.Context(), automation.Workflows, testID)
+		require.NoError(t, err)
+		_, err = client.Delete(t.Context(), automation.BusinessCalendars, testID)
+		require.NoError(t, err)
 	})
 
 	t.Run("Delete - adminAccess forbidden", func(t *testing.T) {
+		calls := 0
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE "+workflowPath, func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			adminAccessQP := r.URL.Query()["adminAccess"]
+			status := http.StatusOK
+			if calls == 1 {
+				assert.Equal(t, []string{"true"}, adminAccessQP)
+				status = http.StatusForbidden
+			} else {
+				assert.Empty(t, adminAccessQP)
+			}
+			testutils.WriteJSON(w, status, "{}")
+		})
+		client := newClient(t, mux)
 
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusForbidden,
-						ResponseBody: "{}",
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					adminAccessQP := req.URL.Query()["adminAccess"]
-					assert.Len(t, adminAccessQP, 1)
-					assert.Equal(t, "true", adminAccessQP[0])
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: "{}",
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					adminAccessQP := req.URL.Query()["adminAccess"]
-					assert.Len(t, adminAccessQP, 0)
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
-
-		resp, err := client.Delete(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
+		resp, err := client.Delete(t.Context(), automation.Workflows, testID)
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
-		assert.Equal(t, 2, server.Calls())
+		assert.Equal(t, 2, calls)
 		require.NoError(t, err)
 	})
 
 	t.Run("Delete - adminAccess forbidden - DELETE API Call returned with != 2xx", func(t *testing.T) {
+		calls := 0
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE "+workflowPath, func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			status := http.StatusInternalServerError
+			if calls == 1 {
+				status = http.StatusForbidden
+			}
+			testutils.WriteJSON(w, status, "{}")
+		})
+		client := newClient(t, mux)
 
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusForbidden,
-						ResponseBody: "{}",
-					}
-				},
-			},
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-						ResponseBody: "{}",
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
-
-		resp, err := client.Delete(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
-		assert.Equal(t, 2, server.Calls())
+		resp, err := client.Delete(t.Context(), automation.Workflows, testID)
+		assert.Equal(t, 2, calls)
 		assert.Zero(t, resp)
 		var apiError api.APIError
 		require.ErrorAs(t, err, &apiError)
@@ -501,25 +327,16 @@ func TestAutomationClient_Delete(t *testing.T) {
 	})
 
 	t.Run("Delete - adminAccess forbidden - resource not found", func(t *testing.T) {
+		calls := 0
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE "+workflowPath, func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			testutils.WriteJSON(w, http.StatusNotFound, "{}")
+		})
+		client := newClient(t, mux)
 
-		responses := []testutils.ResponseDef{
-			{
-				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusNotFound,
-						ResponseBody: "{}",
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
-
-		resp, err := client.Delete(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
-		assert.Equal(t, 1, server.Calls())
+		resp, err := client.Delete(t.Context(), automation.Workflows, testID)
+		assert.Equal(t, 1, calls)
 		assert.Zero(t, resp)
 		var apiError api.APIError
 		require.ErrorAs(t, err, &apiError)
@@ -543,35 +360,18 @@ func TestAutomationClient_List(t *testing.T) {
 	}
 
 	t.Run("List - Paginated - OK", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payloadePages[0],
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Equal(t, []string{"0"}, req.URL.Query()["offset"])
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payloadePages[1],
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Equal(t, []string{"2"}, req.URL.Query()["offset"])
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+workflowsPath, func(w http.ResponseWriter, r *http.Request) {
+			switch offset := r.URL.Query().Get("offset"); offset {
+			case "0":
+				testutils.WriteJSON(w, http.StatusOK, payloadePages[0])
+			case "2":
+				testutils.WriteJSON(w, http.StatusOK, payloadePages[1])
+			default:
+				t.Errorf("unexpected offset %q", offset)
+			}
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.List(t.Context(), automation.Workflows)
 		assert.Len(t, resp, 2)
@@ -581,88 +381,47 @@ func TestAutomationClient_List(t *testing.T) {
 	})
 
 	t.Run("List - Paginated - With Admin Permissions Missing", func(t *testing.T) {
+		calls := 0
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+workflowsPath, func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			if r.URL.Query().Get("adminAccess") == "true" {
+				testutils.WriteJSON(w, http.StatusForbidden, "{}")
+				return
+			}
 
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusForbidden,
-						ResponseBody: "{}",
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Equal(t, []string{"true"}, req.URL.Query()["adminAccess"])
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: `{ "count": 2,"results": [ {"id": "82e7e7a4-dc69-4a7f-b0ad-7123f579ddf6","title": "Workflow1"} ] }`,
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Nil(t, req.URL.Query()["adminAccess"])
-					assert.Equal(t, []string{"0"}, req.URL.Query()["offset"])
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: `{ "count": 2,"results": [ {"id": "da105889-3817-435a-8b15-ec9777374b99","title": "Workflow2"} ] }`,
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Nil(t, req.URL.Query()["adminAccess"])
-					assert.Equal(t, []string{"1"}, req.URL.Query()["offset"])
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
+			switch offset := r.URL.Query().Get("offset"); offset {
+			case "0":
+				testutils.WriteJSON(w, http.StatusOK, `{ "count": 2,"results": [ {"id": "82e7e7a4-dc69-4a7f-b0ad-7123f579ddf6","title": "Workflow1"} ] }`)
+			case "1":
+				testutils.WriteJSON(w, http.StatusOK, `{ "count": 2,"results": [ {"id": "da105889-3817-435a-8b15-ec9777374b99","title": "Workflow2"} ] }`)
+			default:
+				t.Errorf("unexpected offset %q", offset)
+			}
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.List(t.Context(), automation.Workflows)
 		assert.Len(t, resp, 2)
 		assert.Len(t, resp[0].Objects, 1)
 		assert.Len(t, resp[1].Objects, 1)
 		require.NoError(t, err)
+		assert.Equal(t, 3, calls)
 	})
 
 	t.Run("List - Paginated - Getting one page fails", func(t *testing.T) {
-
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusOK,
-						ResponseBody: payloadePages[0],
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Equal(t, []string{"0"}, req.URL.Query()["offset"])
-				},
-			},
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusInternalServerError,
-						ResponseBody: `{}`,
-					}
-				},
-				ValidateRequest: func(t *testing.T, req *http.Request) {
-					assert.Equal(t, []string{"2"}, req.URL.Query()["offset"])
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+workflowsPath, func(w http.ResponseWriter, r *http.Request) {
+			switch offset := r.URL.Query().Get("offset"); offset {
+			case "0":
+				testutils.WriteJSON(w, http.StatusOK, payloadePages[0])
+			case "2":
+				testutils.WriteJSON(w, http.StatusInternalServerError, `{}`)
+			default:
+				t.Errorf("unexpected offset %q", offset)
+			}
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.List(t.Context(), automation.Workflows)
 		assert.Len(t, resp, 0)
@@ -672,35 +431,24 @@ func TestAutomationClient_List(t *testing.T) {
 	})
 
 	t.Run("List - API Call returned with != 2xx", func(t *testing.T) {
-		responses := []testutils.ResponseDef{
-			{
-				GET: func(t *testing.T, req *http.Request) testutils.Response {
-					return testutils.Response{
-						ResponseCode: http.StatusBadRequest,
-						ResponseBody: "{}",
-					}
-				},
-			},
-		}
-
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.Client()))
+		calls := 0
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+workflowsPath, func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			testutils.WriteJSON(w, http.StatusBadRequest, "{}")
+		})
+		client := newClient(t, mux)
 
 		resp, err := client.List(t.Context(), automation.Workflows)
 		var apiError api.APIError
 		assert.Len(t, resp, 0)
 		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusBadRequest, apiError.StatusCode)
+		assert.Equal(t, 1, calls)
 	})
 
 	t.Run("List - API Call failed", func(t *testing.T) {
-		responses := []testutils.ResponseDef{}
-		server := testutils.NewHTTPTestServer(t, responses)
-		defer server.Close()
-
-		client := automation.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
+		client := newFaultyClient(t)
 
 		resp, err := client.List(t.Context(), automation.Workflows)
 		assert.Equal(t, api.PagedListResponse{}, resp)
@@ -741,16 +489,12 @@ func TestAutomationClient_List_PaginationLogic(t *testing.T) {
 		return fmt.Sprintf(responseTmpl, len(serverData), strings.Join(s, ","))
 	}
 
-	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+workflowsPath, func(rw http.ResponseWriter, req *http.Request) {
 		res := getResponse(t, 15, req.URL.Query()["offset"], workflows)
-		_, _ = rw.Write([]byte(res))
-	}))
-	defer server.Close()
-
-	u, err := url.Parse(server.URL)
-	require.NoError(t, err)
-
-	client := automation.NewClient(rest.NewClient(u, server.Client()))
+		testutils.WriteJSON(rw, http.StatusOK, res)
+	})
+	client := newClient(t, mux)
 
 	resp, err := client.List(t.Context(), automation.Workflows)
 	require.NoError(t, err)
