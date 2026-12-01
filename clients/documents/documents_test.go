@@ -22,6 +22,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1279,7 +1280,8 @@ This is the document content
 			{
 				DELETE: func(t *testing.T, req *http.Request) testutils.Response {
 					assert.Equal(t, "/platform/document/v1/trash/documents/id-of-document", req.URL.Path)
-					cancel() // cancel the context to simulate a request failure
+					cancel()                    // cancel the context to simulate a request failure
+					time.Sleep(5 * time.Second) // sleep to prevent race condition when receiving the response
 					return testutils.Response{
 						ResponseCode: http.StatusOK,
 					}
