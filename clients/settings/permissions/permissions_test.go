@@ -43,10 +43,7 @@ func TestClient_GetAllAccessors(t *testing.T) {
 		actual, err := client.GetAllAccessors(t.Context(), "", true)
 		require.Error(t, err)
 
-		var errPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errPermissions)
-		require.ErrorAs(t, err, &permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.GET, errPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
 		assert.Empty(t, actual)
 	})
 
@@ -160,9 +157,9 @@ func TestClient_GetAllAccessors(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		var clientErr api.ClientError
+		require.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodGet, clientErr.Operation)
 	})
 }
 
@@ -174,10 +171,7 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
 	})
 
 	t.Run("successfully requesting all-user permissions for requested objectID", func(t *testing.T) {
@@ -259,9 +253,9 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		var clientErr api.ClientError
+		require.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodGet, clientErr.Operation)
 	})
 }
 
@@ -273,10 +267,7 @@ func TestClient_GetAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
 	})
 
 	t.Run("when called without accessor type parameter, returns an error", func(t *testing.T) {
@@ -286,10 +277,7 @@ func TestClient_GetAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorType)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "accessorType", Reason: "is empty"})
 	})
 
 	t.Run("when called without accessor id parameter, returns an error", func(t *testing.T) {
@@ -299,10 +287,7 @@ func TestClient_GetAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorID)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "accessorID", Reason: "is empty"})
 	})
 
 	t.Run("successfully requesting group permissions for requested objectID and groupID", func(t *testing.T) {
@@ -384,9 +369,9 @@ func TestClient_GetAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		var clientErr api.ClientError
+		require.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodGet, clientErr.Operation)
 	})
 }
 
@@ -398,10 +383,7 @@ func TestClient_Create(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.POST, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
 	})
 
 	t.Run("successful creation of settings object permission with given payload", func(t *testing.T) {
@@ -458,9 +440,9 @@ func TestClient_Create(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.POST, errorPermissions.Operation)
+		var clientErr api.ClientError
+		require.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodPost, clientErr.Operation)
 	})
 }
 
@@ -472,10 +454,7 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
 	})
 
 	t.Run("successful permission update for settings object with given payload", func(t *testing.T) {
@@ -565,9 +544,9 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		var clientErr api.ClientError
+		require.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodPut, clientErr.Operation)
 	})
 }
 
@@ -579,10 +558,7 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
 	})
 
 	t.Run("when called without accessor type parameter, returns an error", func(t *testing.T) {
@@ -592,10 +568,7 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorType)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "accessorType", Reason: "is empty"})
 	})
 
 	t.Run("when called without accessor id parameter, returns an error", func(t *testing.T) {
@@ -605,10 +578,7 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorID)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "accessorID", Reason: "is empty"})
 	})
 
 	t.Run("successful permission update for settings object with given payload", func(t *testing.T) {
@@ -702,9 +672,9 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		var clientErr api.ClientError
+		require.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodPut, clientErr.Operation)
 	})
 }
 
@@ -716,10 +686,7 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
 	})
 
 	t.Run("when called without accessor type parameter, returns an error", func(t *testing.T) {
@@ -729,10 +696,7 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorType)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "accessorType", Reason: "is empty"})
 	})
 
 	t.Run("when called without accessor id parameter, returns an error", func(t *testing.T) {
@@ -742,10 +706,7 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorID)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "accessorID", Reason: "is empty"})
 	})
 
 	t.Run("successfully deleted permissions for settings object", func(t *testing.T) {
@@ -828,9 +789,9 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		var clientErr api.ClientError
+		require.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodDelete, clientErr.Operation)
 	})
 }
 
@@ -842,10 +803,7 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
 	})
 
 	t.Run("successfully deleted permissions for settings object", func(t *testing.T) {
@@ -928,8 +886,8 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		require.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		require.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		var clientErr api.ClientError
+		require.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodDelete, clientErr.Operation)
 	})
 }

@@ -29,6 +29,7 @@ import (
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api/rest"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/clients/slo"
+	"github.com/dynatrace/dynatrace-configuration-as-code-core/testutils"
 )
 
 func TestNewClient(t *testing.T) {
@@ -151,8 +152,27 @@ func TestList(t *testing.T) {
 
 		resp, err := client.List(t.Context())
 
-		require.Error(t, err)
+		require.ErrorAs(t, err, new(api.ClientError))
 		require.ErrorAs(t, err, new(api.APIError))
+		assert.Empty(t, resp)
+	})
+
+	t.Run("Fails if response is invalid JSON", func(t *testing.T) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/slo/v1/slos", func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusOK, "not json")
+		})
+		server := httptest.NewServer(mux)
+		defer server.Close()
+
+		u, err := url.Parse(server.URL)
+		require.NoError(t, err)
+		client := slo.NewClient(rest.NewClient(u, server.Client()))
+
+		resp, err := client.List(t.Context())
+		var runtimeErr api.RuntimeError
+		require.ErrorAs(t, err, &runtimeErr)
+		assert.Equal(t, "unmarshalling failed", runtimeErr.Reason)
 		assert.Empty(t, resp)
 	})
 }

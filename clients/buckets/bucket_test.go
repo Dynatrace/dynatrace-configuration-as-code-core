@@ -222,7 +222,9 @@ func TestList(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.List(t.Context())
-		require.Error(t, err)
+		var runtimeErr api.RuntimeError
+		require.ErrorAs(t, err, &runtimeErr)
+		assert.Equal(t, "unmarshalling failed", runtimeErr.Reason)
 		assert.Empty(t, resp)
 	})
 }
@@ -236,7 +238,7 @@ func TestDelete(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		_, err := client.Delete(t.Context(), "")
-		require.ErrorIs(t, err, buckets.ErrBucketEmpty)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "buckets", Field: "bucketName", Reason: "is empty"})
 	})
 
 	t.Run("delete bucket - OK", func(t *testing.T) {
@@ -336,7 +338,9 @@ func TestCreate(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(u, server.Client()))
 
 		resp, err := client.Create(t.Context(), "bucket name", []byte("-)§/$/(="))
-		require.Error(t, err)
+		var runtimeErr api.RuntimeError
+		require.ErrorAs(t, err, &runtimeErr)
+		assert.Equal(t, "unable to set bucket name", runtimeErr.Reason)
 		assert.Zero(t, resp)
 	})
 }
