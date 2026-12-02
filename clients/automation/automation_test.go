@@ -17,6 +17,7 @@
 package automation_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -73,7 +74,7 @@ func TestAutomationClient_Get(t *testing.T) {
 
 		resp, err := client.Get(t.Context(), automation.Workflows, "")
 		assert.Zero(t, resp)
-		require.Error(t, err)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "automation workflows", Field: "id", Reason: "is empty"})
 	})
 
 	t.Run("GET - OK", func(t *testing.T) {
@@ -189,7 +190,7 @@ func TestAutomationClient_Update(t *testing.T) {
 
 		resp, err := client.Update(t.Context(), automation.Workflows, "", []byte(payload))
 		assert.Zero(t, resp)
-		require.Error(t, err)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "automation workflows", Field: "id", Reason: "is empty"})
 	})
 
 	t.Run("Update  - try with adminAccess -if fails try without - OK", func(t *testing.T) {
@@ -241,10 +242,14 @@ func TestAutomationClient_Update(t *testing.T) {
 	})
 
 	t.Run("Update - Fails if payload is invalid", func(t *testing.T) {
-		client := newFaultyClient(t)
+		client := newClient(t, testutils.NoCallsMux(t))
 		_, err := client.Update(t.Context(), automation.Workflows, testID, []byte("invalid data"))
 
-		assert.ErrorContains(t, err, "unable to remove id field")
+		var runtimeErr api.RuntimeError
+		require.ErrorAs(t, err, &runtimeErr)
+		assert.Equal(t, "unable to remove id field from payload", runtimeErr.Reason)
+		var syntaxErr *json.SyntaxError
+		require.ErrorAs(t, err, &syntaxErr)
 	})
 }
 
@@ -252,17 +257,18 @@ func TestAutomationClient_Delete(t *testing.T) {
 	t.Run("Delete - no ID given", func(t *testing.T) {
 		client := newClient(t, testutils.NoCallsMux(t))
 
-		resp, err := client.Delete(t.Context(), automation.Workflows, "")
+		resp, err := client.Delete(t.Context(), automation.BusinessCalendars, "")
 		assert.Zero(t, resp)
-		require.Error(t, err)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "automation business calendars", Field: "id", Reason: "is empty"})
 	})
 
 	t.Run("Delete - HTTP Call fails", func(t *testing.T) {
 		client := newFaultyClient(t)
 
-		resp, err := client.Delete(t.Context(), automation.Workflows, "")
+		resp, err := client.Delete(t.Context(), automation.Workflows, testID)
 		assert.Zero(t, resp)
-		require.Error(t, err)
+		var clientErr api.ClientError
+		require.ErrorAs(t, err, &clientErr)
 	})
 
 	t.Run("Delete - adminAccess query parameter set", func(t *testing.T) {
@@ -445,6 +451,20 @@ func TestAutomationClient_List(t *testing.T) {
 		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusBadRequest, apiError.StatusCode)
 		assert.Equal(t, 1, calls)
+	})
+
+	t.Run("List - invalid response body", func(t *testing.T) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+workflowsPath, func(w http.ResponseWriter, r *http.Request) {
+			testutils.WriteJSON(w, http.StatusOK, "not json")
+		})
+		client := newClient(t, mux)
+
+		resp, err := client.List(t.Context(), automation.Workflows)
+		assert.Empty(t, resp)
+		var runtimeErr api.RuntimeError
+		require.ErrorAs(t, err, &runtimeErr)
+		assert.Equal(t, "unmarshalling failed", runtimeErr.Reason)
 	})
 
 	t.Run("List - API Call failed", func(t *testing.T) {
