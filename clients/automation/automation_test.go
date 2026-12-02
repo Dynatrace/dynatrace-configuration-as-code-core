@@ -17,6 +17,7 @@
 package automation_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -27,6 +28,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api/rest"
@@ -292,7 +294,11 @@ func TestAutomationClient_Update(t *testing.T) {
 		client := automation.NewClient(rest.NewClient(u, &http.Client{Transport: &testutils.ErrorTransport{}}))
 		_, err := client.Update(t.Context(), automation.Workflows, testID, []byte("invalid data"))
 
-		assert.ErrorContains(t, err, "unable to remove id field")
+		var clientErr api.ClientError
+		require.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, "unable to remove id field from payload", clientErr.Reason)
+		var syntaxErr *json.SyntaxError
+		assert.ErrorAs(t, err, &syntaxErr)
 	})
 }
 

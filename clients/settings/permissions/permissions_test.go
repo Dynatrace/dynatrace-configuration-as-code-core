@@ -43,10 +43,8 @@ func TestClient_GetAllAccessors(t *testing.T) {
 		actual, err := client.GetAllAccessors(t.Context(), "", true)
 		assert.Error(t, err)
 
-		var errPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errPermissions)
-		assert.ErrorAs(t, err, &permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.GET, errPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingObjectID)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 		assert.Empty(t, actual)
 	})
 
@@ -160,9 +158,9 @@ func TestClient_GetAllAccessors(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		var clientErr api.ClientError
+		assert.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodGet, clientErr.Operation)
 	})
 }
 
@@ -174,10 +172,8 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingObjectID)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("successfully requesting all-user permissions for requested objectID", func(t *testing.T) {
@@ -259,9 +255,9 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		var clientErr api.ClientError
+		assert.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodGet, clientErr.Operation)
 	})
 }
 
@@ -273,10 +269,8 @@ func TestClient_GetAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingObjectID)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("when called without accessor type parameter, returns an error", func(t *testing.T) {
@@ -286,10 +280,8 @@ func TestClient_GetAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorType)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingAccessorType)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("when called without accessor id parameter, returns an error", func(t *testing.T) {
@@ -299,10 +291,8 @@ func TestClient_GetAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorID)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingAccessorID)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("successfully requesting group permissions for requested objectID and groupID", func(t *testing.T) {
@@ -384,9 +374,9 @@ func TestClient_GetAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.GET, errorPermissions.Operation)
+		var clientErr api.ClientError
+		assert.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodGet, clientErr.Operation)
 	})
 }
 
@@ -398,10 +388,8 @@ func TestClient_Create(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.POST, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingObjectID)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("successful creation of settings object permission with given payload", func(t *testing.T) {
@@ -458,9 +446,9 @@ func TestClient_Create(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.POST, errorPermissions.Operation)
+		var clientErr api.ClientError
+		assert.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodPost, clientErr.Operation)
 	})
 }
 
@@ -472,10 +460,8 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingObjectID)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("successful permission update for settings object with given payload", func(t *testing.T) {
@@ -565,9 +551,9 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		var clientErr api.ClientError
+		assert.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodPut, clientErr.Operation)
 	})
 }
 
@@ -579,10 +565,8 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingObjectID)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("when called without accessor type parameter, returns an error", func(t *testing.T) {
@@ -592,10 +576,8 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorType)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingAccessorType)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("when called without accessor id parameter, returns an error", func(t *testing.T) {
@@ -605,10 +587,8 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorID)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingAccessorID)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("successful permission update for settings object with given payload", func(t *testing.T) {
@@ -702,9 +682,9 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		assert.Empty(t, resp)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
+		var clientErr api.ClientError
+		assert.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodPut, clientErr.Operation)
 	})
 }
 
@@ -716,10 +696,8 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingObjectID)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("when called without accessor type parameter, returns an error", func(t *testing.T) {
@@ -729,10 +707,8 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorType)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingAccessorType)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("when called without accessor id parameter, returns an error", func(t *testing.T) {
@@ -742,10 +718,8 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorID)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingAccessorID)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("successfully deleted permissions for settings object", func(t *testing.T) {
@@ -828,9 +802,9 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		var clientErr api.ClientError
+		assert.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodDelete, clientErr.Operation)
 	})
 }
 
@@ -842,10 +816,8 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		assert.ErrorIs(t, err, permissions.ErrorMissingObjectID)
+		assert.ErrorAs(t, err, new(api.ValidationError))
 	})
 
 	t.Run("successfully deleted permissions for settings object", func(t *testing.T) {
@@ -928,8 +900,8 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 		assert.Empty(t, actual)
 		assert.Error(t, err)
 
-		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
-		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
+		var clientErr api.ClientError
+		assert.ErrorAs(t, err, &clientErr)
+		assert.Equal(t, http.MethodDelete, clientErr.Operation)
 	})
 }

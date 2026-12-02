@@ -54,7 +54,7 @@ func (c Client) List(ctx context.Context) (api.Response, error) {
 
 	apiResp, err := api.NewResponseFromHTTPResponse(resp)
 	if err != nil {
-		return apiResp, err
+		return api.Response{}, api.ClientError{Resource: resource, Operation: http.MethodGet, Wrapped: err}
 	}
 
 	if apiResp.Data, err = modifyBody(apiResp.Data); err != nil {
@@ -90,7 +90,11 @@ func (c Client) Get(ctx context.Context, id string) (api.Response, error) {
 		return api.Response{}, api.ClientError{Resource: resource, Identifier: id, Operation: http.MethodGet, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	apiResp, err := api.NewResponseFromHTTPResponse(resp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: id, Operation: http.MethodGet, Wrapped: err}
+	}
+	return apiResp, nil
 }
 
 func (c Client) Create(ctx context.Context, body []byte) (api.Response, error) {
@@ -99,7 +103,11 @@ func (c Client) Create(ctx context.Context, body []byte) (api.Response, error) {
 		return api.Response{}, api.ClientError{Resource: resource, Operation: http.MethodPost, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	apiResp, err := api.NewResponseFromHTTPResponse(resp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resource, Operation: http.MethodPost, Wrapped: err}
+	}
+	return apiResp, nil
 }
 
 func (c Client) Update(ctx context.Context, id string, body []byte) (api.Response, error) {
@@ -139,7 +147,11 @@ func (c Client) Update(ctx context.Context, id string, body []byte) (api.Respons
 		return api.Response{}, api.ClientError{Resource: resource, Operation: http.MethodPut, Identifier: id, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	apiResp, err := api.NewResponseFromHTTPResponse(resp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resource, Operation: http.MethodPut, Identifier: id, Wrapped: err}
+	}
+	return apiResp, nil
 }
 
 func (c Client) Delete(ctx context.Context, id string) (api.Response, error) {
@@ -153,7 +165,11 @@ func (c Client) Delete(ctx context.Context, id string) (api.Response, error) {
 		return api.Response{}, api.ClientError{Resource: resource, Operation: http.MethodDelete, Identifier: id, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	apiResp, err := api.NewResponseFromHTTPResponse(resp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resource, Operation: http.MethodDelete, Identifier: id, Wrapped: err}
+	}
+	return apiResp, nil
 }
 
 func (c Client) GetAll(ctx context.Context) ([]api.Response, error) {
