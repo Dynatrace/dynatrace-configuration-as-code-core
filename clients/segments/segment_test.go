@@ -57,13 +57,12 @@ func TestList(t *testing.T) {
     }
   ]`
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, http.MethodGet, r.Method)
-		require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments:lean", r.URL.Path)
-
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /platform/storage/filter-segments/v1/filter-segments:lean", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(apiResponse))
-	}))
+	})
+	server := httptest.NewServer(mux)
 	defer server.Close()
 
 	url, _ := url.Parse(server.URL)
@@ -93,13 +92,12 @@ func TestGet(t *testing.T) {
     "errorDetails": []
   }
 }`
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, http.MethodGet, r.Method)
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments/some-id", r.URL.Path)
-
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/storage/filter-segments/v1/filter-segments/some-id", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNotFound)
 			w.Write([]byte(apiResponse))
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -139,13 +137,12 @@ func TestGet(t *testing.T) {
   ],
   "version": 1
 }`
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, http.MethodGet, r.Method)
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments/uid", r.URL.Path)
-
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/storage/filter-segments/v1/filter-segments/uid", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(apiResponse))
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -163,13 +160,12 @@ func TestGet(t *testing.T) {
 func TestGetAll(t *testing.T) {
 	t.Run("getting list fails with error", func(t *testing.T) {
 		apiResponse := `{ "err" : "something went wrong" }`
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, http.MethodGet, r.Method)
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments:lean", r.URL.Path)
-
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/storage/filter-segments/v1/filter-segments:lean", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadRequest)
 			w.Write([]byte(apiResponse))
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -193,14 +189,13 @@ func TestGetAll(t *testing.T) {
 		}
 
 		i := 0
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, http.MethodGet, r.Method)
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments:lean", r.URL.Path)
-
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/storage/filter-segments/v1/filter-segments:lean", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusInternalServerError)
 			w.Write([]byte(response[i]))
 			i++
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -251,16 +246,14 @@ func TestGetAll(t *testing.T) {
       "version": 1
     }`,
 		}
-		i := 0
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, http.MethodGet, r.Method)
-			url := "/platform/storage/filter-segments/v1/filter-segments" + expectedEnding[i]
-			require.Equal(t, url, r.URL.Path)
-
-			w.WriteHeader(http.StatusOK)
-			w.Write([]byte(expectedResponse[i]))
-			i++
-		}))
+		mux := http.NewServeMux()
+		for i, ending := range expectedEnding {
+			mux.HandleFunc("GET /platform/storage/filter-segments/v1/filter-segments"+ending, func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusOK)
+				w.Write([]byte(expectedResponse[i]))
+			})
+		}
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -294,9 +287,11 @@ func TestCreate(t *testing.T) {
   "includes": []
 }`
 	t.Run("error returned from response, expected error", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /platform/storage/filter-segments/v1/filter-segments", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadGateway)
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -327,13 +322,12 @@ func TestCreate(t *testing.T) {
   "includes": [],
   "version": 1
 }`
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, http.MethodPost, r.Method)
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments", r.URL.Path)
-
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /platform/storage/filter-segments/v1/filter-segments", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusCreated)
 			w.Write([]byte(apiResponse))
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -358,9 +352,11 @@ func TestUpdate(t *testing.T) {
 		assert.Error(t, err)
 	})
 	t.Run("id not provided, expecting validation error", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 			t.Errorf("should failt at id validation")
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -388,13 +384,12 @@ func TestUpdate(t *testing.T) {
   "includes": []
 }`
 
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, http.MethodGet, r.Method)
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments/uid", r.URL.Path)
-
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/storage/filter-segments/v1/filter-segments/uid", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadGateway)
 			w.Write([]byte(``))
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -444,18 +439,15 @@ func TestUpdate(t *testing.T) {
 		  "version": 2
 		}`
 
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments/"+uid, r.URL.Path)
-			switch r.Method {
-			case http.MethodGet:
-				w.WriteHeader(http.StatusOK)
-				w.Write([]byte(apiExistingResource))
-				break
-			case http.MethodPut:
-				w.WriteHeader(http.StatusNoContent)
-				break
-			}
-		}))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/storage/filter-segments/v1/filter-segments/"+uid, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(apiExistingResource))
+		})
+		mux.HandleFunc("PUT /platform/storage/filter-segments/v1/filter-segments/"+uid, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -505,19 +497,16 @@ func TestUpdate(t *testing.T) {
 			  "version": 2
 			}`
 
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments/"+uid, r.URL.Path)
-			switch r.Method {
-			case http.MethodGet:
-				w.WriteHeader(http.StatusOK)
-				w.Write([]byte(apiExistingResource))
-				break
-			case http.MethodPut:
-				assertRequestPayload(t, r, uid, "2f321c04-566e-4779-b576-3c033b8cd9e9")
-				w.WriteHeader(http.StatusNoContent)
-				break
-			}
-		}))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/storage/filter-segments/v1/filter-segments/"+uid, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(apiExistingResource))
+		})
+		mux.HandleFunc("PUT /platform/storage/filter-segments/v1/filter-segments/"+uid, func(w http.ResponseWriter, r *http.Request) {
+			assertRequestPayload(t, r, uid, "2f321c04-566e-4779-b576-3c033b8cd9e9")
+			w.WriteHeader(http.StatusNoContent)
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -566,18 +555,15 @@ func TestUpdate(t *testing.T) {
 			  "version": 2
 			}`
 
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments/"+uid, r.URL.Path)
-			switch r.Method {
-			case http.MethodGet:
-				w.WriteHeader(http.StatusOK)
-				w.Write([]byte(apiExistingResource))
-				break
-			case http.MethodPut:
-				t.Errorf("should failt at owner validation")
-				break
-			}
-		}))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/storage/filter-segments/v1/filter-segments/"+uid, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(apiExistingResource))
+		})
+		mux.HandleFunc("PUT /platform/storage/filter-segments/v1/filter-segments/"+uid, func(w http.ResponseWriter, r *http.Request) {
+			t.Errorf("should failt at owner validation")
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -615,18 +601,15 @@ func TestUpdate(t *testing.T) {
 			  "version": 2
 			}`
 
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments/"+uid, r.URL.Path)
-			switch r.Method {
-			case http.MethodGet:
-				w.WriteHeader(http.StatusOK)
-				w.Write([]byte(apiExistingResource))
-				break
-			case http.MethodPut:
-				t.Errorf("should failt at unmarshall payload")
-				break
-			}
-		}))
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /platform/storage/filter-segments/v1/filter-segments/"+uid, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(apiExistingResource))
+		})
+		mux.HandleFunc("PUT /platform/storage/filter-segments/v1/filter-segments/"+uid, func(w http.ResponseWriter, r *http.Request) {
+			t.Errorf("should failt at unmarshall payload")
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -665,13 +648,12 @@ func TestDelete(t *testing.T) {
 	   "errorDetails": []
 	 }
 	}`
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, http.MethodDelete, r.Method)
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments/uid", r.URL.Path)
-
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE /platform/storage/filter-segments/v1/filter-segments/uid", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNotFound)
 			w.Write([]byte(apiResponse))
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)
@@ -689,13 +671,12 @@ func TestDelete(t *testing.T) {
 	})
 
 	t.Run("successfully deleted entity with ID from server", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, http.MethodDelete, r.Method)
-			require.Equal(t, "/platform/storage/filter-segments/v1/filter-segments/uid", r.URL.Path)
-
+		mux := http.NewServeMux()
+		mux.HandleFunc("DELETE /platform/storage/filter-segments/v1/filter-segments/uid", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 			w.Write([]byte(``))
-		}))
+		})
+		server := httptest.NewServer(mux)
 		defer server.Close()
 
 		url, _ := url.Parse(server.URL)

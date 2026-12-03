@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"strconv"
 
@@ -31,18 +32,13 @@ import (
 
 const (
 	endpointPath    = "platform/storage/management/v1/bucket-definitions"
+	resource        = "buckets"
 	errUnmarshalMsg = "failed to unmarshal JSON response: %w"
-	errMsg          = "failed to %s bucket: %w"
-	errMsgWithName  = "failed to %s bucket with name %s: %w"
-	getOperation    = "get"
-	updateOperation = "update"
-	deleteOperation = "delete"
-	createOperation = "create"
-	listOperation   = "list"
 )
 
 var (
-	ErrBucketEmpty = fmt.Errorf("bucketName must be non-empty")
+	// ErrBucketEmpty is returned when an operation requires a bucket name but none was given.
+	ErrBucketEmpty = api.ValidationError{Resource: resource, Field: "bucketName", Reason: "is empty"}
 )
 
 type bucketResponse struct {
@@ -107,15 +103,19 @@ func NewClient(client *rest.Client, option ...Option) *Client {
 func (c Client) Get(ctx context.Context, bucketName string) (api.Response, error) {
 	path, err := url.JoinPath(endpointPath, bucketName)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, getOperation, bucketName, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodGet, Wrapped: err}
 	}
 
-	resp, err := c.restClient.GET(ctx, path, rest.RequestOptions{})
+	httpResp, err := c.restClient.GET(ctx, path, rest.RequestOptions{})
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, getOperation, bucketName, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodGet, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodGet, Wrapped: err}
+	}
+	return resp, nil
 }
 
 // List retrieves all bucket definitions. The function sends a GET request
@@ -135,18 +135,18 @@ func (c Client) Get(ctx context.Context, bucketName string) (api.Response, error
 func (c Client) List(ctx context.Context) (ListResponse, error) {
 	resp, err := c.restClient.GET(ctx, endpointPath, rest.RequestOptions{})
 	if err != nil {
-		return ListResponse{}, fmt.Errorf(errMsg, listOperation, err)
+		return ListResponse{}, api.ClientError{Resource: resource, Operation: http.MethodGet, Wrapped: err}
 	}
 
 	apiResp, err := api.NewResponseFromHTTPResponse(resp)
 	if err != nil {
-		return ListResponse{}, err
+		return ListResponse{}, api.ClientError{Resource: resource, Operation: http.MethodGet, Wrapped: err}
 	}
 	r := listResponse{}
 	err = json.Unmarshal(apiResp.Data, &r)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to unmarshal JSON response", slog.String("error", err.Error()))
-		return ListResponse{}, fmt.Errorf(errMsg, listOperation, fmt.Errorf(errUnmarshalMsg, err))
+		return ListResponse{}, api.ClientError{Resource: resource, Operation: http.MethodGet, Wrapped: fmt.Errorf(errUnmarshalMsg, err)}
 	}
 
 	b := make([][]byte, len(r.Buckets))
@@ -181,14 +181,18 @@ func (c Client) List(ctx context.Context) (ListResponse, error) {
 //   - error: An error if the HTTP call fails or another error happened.
 func (c Client) Create(ctx context.Context, bucketName string, data []byte) (api.Response, error) {
 	if err := setBucketName(bucketName, &data); err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, createOperation, bucketName, fmt.Errorf("unable to set bucket name: %w", err))
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodPost, Wrapped: fmt.Errorf("unable to set bucket name: %w", err)}
 	}
-	r, err := c.restClient.POST(ctx, endpointPath, bytes.NewReader(data), rest.RequestOptions{})
+	httpResp, err := c.restClient.POST(ctx, endpointPath, bytes.NewReader(data), rest.RequestOptions{})
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, createOperation, bucketName, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodPost, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(r)
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodPost, Wrapped: err}
+	}
+	return resp, nil
 }
 
 // Delete sends a request to the server to delete a bucket definition identified by the provided bucketName.
@@ -208,20 +212,23 @@ func (c Client) Create(ctx context.Context, bucketName string, data []byte) (api
 //   - error: An error if the HTTP call fails or another error happened.
 func (c Client) Delete(ctx context.Context, bucketName string) (api.Response, error) {
 	if bucketName == "" {
-		return api.Response{}, fmt.Errorf(errMsg, deleteOperation, ErrBucketEmpty)
+		return api.Response{}, ErrBucketEmpty
 	}
 	path, err := url.JoinPath(endpointPath, bucketName)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, deleteOperation, bucketName, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodDelete, Wrapped: err}
 	}
 
-	resp, err := c.restClient.DELETE(ctx, path, rest.RequestOptions{})
-
+	httpResp, err := c.restClient.DELETE(ctx, path, rest.RequestOptions{})
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, deleteOperation, bucketName, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodDelete, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodDelete, Wrapped: err}
+	}
+	return resp, nil
 }
 
 // Update attempts to update a bucket's data using the provided apiClient. It employs a retry mechanism
@@ -252,13 +259,13 @@ func (c Client) Update(ctx context.Context, bucketName string, data []byte) (api
 	// try to get existing bucket definition
 	apiResp, err := c.Get(ctx, bucketName)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, updateOperation, bucketName, err)
+		return api.Response{}, err // already a ClientError
 	}
 
 	// try to unmarshal into internal struct
 	res, err := unmarshalJSON(apiResp.Data)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, updateOperation, bucketName, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodGet, Wrapped: err}
 	}
 
 	if bucketsEqual(apiResp.Data, data) {
@@ -273,7 +280,7 @@ func (c Client) Update(ctx context.Context, bucketName string, data []byte) (api
 	var m map[string]any
 	err = json.Unmarshal(data, &m)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, updateOperation, bucketName, fmt.Errorf("unable to unmarshal data: %w", err))
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodPut, Wrapped: fmt.Errorf("unable to unmarshal data: %w", err)}
 	}
 	m["bucketName"] = res.BucketName
 	m["version"] = res.Version
@@ -281,23 +288,26 @@ func (c Client) Update(ctx context.Context, bucketName string, data []byte) (api
 
 	data, err = json.Marshal(m)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, updateOperation, bucketName, fmt.Errorf("unable to marshal data: %w", err))
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodPut, Wrapped: fmt.Errorf("unable to marshal data: %w", err)}
 	}
 
 	path, err := url.JoinPath(endpointPath, bucketName)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, updateOperation, bucketName, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodPut, Wrapped: err}
 	}
 
-	resp, err := c.restClient.PUT(ctx, path, bytes.NewReader(data), rest.RequestOptions{
+	httpResp, err := c.restClient.PUT(ctx, path, bytes.NewReader(data), rest.RequestOptions{
 		QueryParams: url.Values{"optimistic-locking-version": []string{strconv.Itoa(res.Version)}},
 	})
-
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithName, updateOperation, bucketName, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodPut, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: bucketName, Operation: http.MethodPut, Wrapped: err}
+	}
+	return resp, nil
 }
 
 // bucketsEqual checks whether two bucket JSONs are equal in terms of update API calls

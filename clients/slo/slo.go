@@ -18,8 +18,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -28,7 +26,15 @@ import (
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api/rest"
 )
 
-const endpointPath = "platform/slo/v1/slos"
+const (
+	endpointPath = "platform/slo/v1/slos"
+	resource     = "slo"
+)
+
+var (
+	basePath        = url.URL{Path: endpointPath}
+	idValidationErr = api.ValidationError{Resource: resource, Field: "id", Reason: "is empty"}
+)
 
 func NewClient(client *rest.Client) *Client {
 	c := &Client{
@@ -50,7 +56,7 @@ func (c *Client) List(ctx context.Context) (api.PagedListResponse, error) {
 
 		nextPageKey, listResponse, err = listPage(ctx, c, nextPageKey)
 		if err != nil {
-			return nil, fmt.Errorf(errMsg, "list", err)
+			return nil, err
 		}
 
 		retVal = append(retVal, listResponse)
@@ -69,110 +75,114 @@ func listPage(ctx context.Context, c *Client, pageKey string) (string, api.ListR
 
 	resp, err := c.restClient.GET(ctx, endpointPath, ro)
 	if err != nil {
-		return "", api.ListResponse{}, fmt.Errorf(errMsg, "list", err)
+		return "", api.ListResponse{}, api.ClientError{Resource: resource, Operation: http.MethodGet, Wrapped: err}
 	}
 
-	return processListResponse(resp)
+	nextPageKey, listResp, err := processListResponse(resp)
+	if err != nil {
+		return "", api.ListResponse{}, api.ClientError{Resource: resource, Operation: http.MethodGet, Wrapped: err}
+	}
+	return nextPageKey, listResp, nil
 }
 
 func (c *Client) Get(ctx context.Context, id string) (api.Response, error) {
 	if id == "" {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "get", id, errors.New(`argument "id" is empty`))
+		return api.Response{}, idValidationErr
 	}
 
-	path, err := url.JoinPath(endpointPath, id)
+	path := basePath.JoinPath(id).String()
+	httpResp, err := c.restClient.GET(ctx, path, rest.RequestOptions{})
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "get", id, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: id, Operation: http.MethodGet, Wrapped: err}
 	}
 
-	resp, err := c.restClient.GET(ctx, path, rest.RequestOptions{})
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "get", id, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: id, Operation: http.MethodGet, Wrapped: err}
 	}
-
-	return api.NewResponseFromHTTPResponse(resp)
+	return resp, nil
 }
 
 func (c *Client) Create(ctx context.Context, body []byte) (api.Response, error) {
-	resp, err := c.restClient.POST(ctx, endpointPath, bytes.NewReader(body), rest.RequestOptions{})
+	httpResp, err := c.restClient.POST(ctx, endpointPath, bytes.NewReader(body), rest.RequestOptions{})
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsg, "create", err)
+		return api.Response{}, api.ClientError{Resource: resource, Operation: http.MethodPost, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resource, Operation: http.MethodPost, Wrapped: err}
+	}
+	return resp, nil
 }
 
 func (c *Client) Update(ctx context.Context, id string, body []byte) (api.Response, error) {
 	if id == "" {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "update", id, errors.New(`argument "id" is empty`))
+		return api.Response{}, idValidationErr
 	}
 
 	getResp, err := c.Get(ctx, id)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "update", id, err)
+		return api.Response{}, err
 	}
 
 	version, err := getOptimisticLockingVersion(getResp)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "update", id, err)
+		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: "failed to read optimistic locking version", Wrapped: err}
 	}
 
-	path, err := url.JoinPath(endpointPath, id)
-	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "update", id, err)
-	}
-
-	resp, err := c.restClient.PUT(ctx, path, bytes.NewReader(body), rest.RequestOptions{
+	path := basePath.JoinPath(id).String()
+	httpResp, err := c.restClient.PUT(ctx, path, bytes.NewReader(body), rest.RequestOptions{
 		QueryParams: url.Values{"optimistic-locking-version": []string{version}},
 	})
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "update", id, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: id, Operation: http.MethodPut, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: id, Operation: http.MethodPut, Wrapped: err}
+	}
+	return resp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, id string) (api.Response, error) {
 	if id == "" {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "delete", id, errors.New(`argument "id" is empty`))
+		return api.Response{}, idValidationErr
 	}
 
 	getResp, err := c.Get(ctx, id)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "delete", id, err)
+		return api.Response{}, err
 	}
 
 	version, err := getOptimisticLockingVersion(getResp)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "delete", id, err)
+		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: "failed to read optimistic locking version", Wrapped: err}
 	}
 
-	path, err := url.JoinPath(endpointPath, id)
-	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "delete", id, err)
-	}
-
-	resp, err := c.restClient.DELETE(ctx, path, rest.RequestOptions{
+	path := basePath.JoinPath(id).String()
+	httpResp, err := c.restClient.DELETE(ctx, path, rest.RequestOptions{
 		QueryParams: url.Values{"optimistic-locking-version": []string{version}},
 	})
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, "delete", id, err)
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: id, Operation: http.MethodDelete, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resource, Identifier: id, Operation: http.MethodDelete, Wrapped: err}
+	}
+	return resp, nil
 }
-
-const errMsg = "failed to %s slo resource: %w"
-const errMsgWithId = "failed to %s slo resource with id %s: %w"
 
 func getOptimisticLockingVersion(resp api.Response) (string, error) {
 	var body struct {
 		Version string `json:"version"`
 	}
 
-	err := json.Unmarshal(resp.Data, &body)
-	if err != nil {
-		return "", fmt.Errorf("unable to retrieving optimistic locking version: %w", err)
+	if err := json.Unmarshal(resp.Data, &body); err != nil {
+		return "", err
 	}
 
 	return body.Version, nil

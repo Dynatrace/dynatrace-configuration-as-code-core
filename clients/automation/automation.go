@@ -48,17 +48,13 @@ const (
 	SchedulingRules
 )
 
-const (
-	errMsg          = "failed to %s automation resource of type %v: %w"
-	errMsgWithId    = "failed to %s automation resource of type %v with id %s: %w"
-	getOperation    = "get"
-	updateOperation = "update"
-	listOperation   = "list"
-	deleteOperation = "delete"
-	createOperation = "create"
-)
-
 var (
+	resourceNames = map[ResourceType]string{
+		Workflows:         "automation workflows",
+		BusinessCalendars: "automation business calendars",
+		SchedulingRules:   "automation scheduling rules",
+	}
+
 	resources = map[ResourceType]Resource{
 		Workflows: {
 			Path: "/platform/automation/v1/workflows",
@@ -69,8 +65,10 @@ var (
 		BusinessCalendars: {Path: "/platform/automation/v1/business-calendars"},
 		SchedulingRules:   {Path: "/platform/automation/v1/scheduling-rules"},
 	}
-	ErrMissingID = errors.New("id must be non empty")
 )
+
+// ErrMissingID is returned when an operation requiring an id is called with an empty id.
+var ErrMissingID = api.ValidationError{Resource: "automation", Field: "id", Reason: "is empty"}
 
 type listResponse struct {
 	Count   int               `json:"count"`
@@ -122,9 +120,10 @@ type Client struct {
 //   - error: An error if the HTTP call fails or another error happened.
 func (a Client) Get(ctx context.Context, resourceType ResourceType, id string) (api.Response, error) {
 	if id == "" {
-		return api.Response{}, fmt.Errorf(errMsg, getOperation, resourceType, ErrMissingID)
+		return api.Response{}, ErrMissingID
 	}
 
+	resourceName := resourceNames[resourceType]
 	r := resources[resourceType]
 	getPath := r.GetPath
 	if getPath == nil {
@@ -134,18 +133,21 @@ func (a Client) Get(ctx context.Context, resourceType ResourceType, id string) (
 	}
 	path, err := getPath(id)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, getOperation, resourceType, id, err)
+		return api.Response{}, api.ClientError{Resource: resourceName, Identifier: id, Operation: http.MethodGet, Wrapped: err}
 	}
 
-	resp, err := a.makeRequestWithAdminAccess(resourceType, func(options rest.RequestOptions) (*http.Response, error) {
+	httpResp, err := a.makeRequestWithAdminAccess(resourceType, func(options rest.RequestOptions) (*http.Response, error) {
 		return a.restClient.GET(ctx, path, options)
 	})
-
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, getOperation, resourceType, id, err)
+		return api.Response{}, api.ClientError{Resource: resourceName, Identifier: id, Operation: http.MethodGet, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resourceName, Identifier: id, Operation: http.MethodGet, Wrapped: err}
+	}
+	return resp, nil
 }
 
 // Create creates a new automation object based on the specified resource type.
@@ -161,14 +163,19 @@ func (a Client) Get(ctx context.Context, resourceType ResourceType, id string) (
 //   - Response: A Response containing the result of the HTTP operation, including status code and data.
 //   - error: An error if the HTTP call fails or another error happened.
 func (a Client) Create(ctx context.Context, resourceType ResourceType, data []byte) (api.Response, error) {
-	resp, err := a.makeRequestWithAdminAccess(resourceType, func(options rest.RequestOptions) (*http.Response, error) {
+	resourceName := resourceNames[resourceType]
+	httpResp, err := a.makeRequestWithAdminAccess(resourceType, func(options rest.RequestOptions) (*http.Response, error) {
 		return a.restClient.POST(ctx, resources[resourceType].Path, bytes.NewReader(data), options)
 	})
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsg, createOperation, resourceType, err)
+		return api.Response{}, api.ClientError{Resource: resourceName, Operation: http.MethodPost, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resourceName, Operation: http.MethodPost, Wrapped: err}
+	}
+	return resp, nil
 }
 
 // Update updates an automation object based on the specified resource type and id
@@ -185,25 +192,31 @@ func (a Client) Create(ctx context.Context, resourceType ResourceType, data []by
 //   - Response: A Response containing the result of the HTTP operation, including status code and data.
 //   - error: An error if the HTTP call fails or another error happened.
 func (a Client) Update(ctx context.Context, resourceType ResourceType, id string, data []byte) (api.Response, error) {
-	if err := rmIDField(&data); err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, updateOperation, resourceType, id, fmt.Errorf("unable to remove id field from payload in order to update object: %w", err))
-	}
 	if id == "" {
-		return api.Response{}, fmt.Errorf(errMsg, updateOperation, resourceType, ErrMissingID)
+		return api.Response{}, ErrMissingID
+	}
+
+	resourceName := resourceNames[resourceType]
+	if err := rmIDField(&data); err != nil {
+		return api.Response{}, api.ClientError{Resource: resourceName, Identifier: id, Operation: http.MethodPut, Reason: "unable to remove id field from payload", Wrapped: err}
 	}
 	path, err := url.JoinPath(resources[resourceType].Path, id)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, updateOperation, resourceType, id, err)
+		return api.Response{}, api.ClientError{Resource: resourceName, Identifier: id, Operation: http.MethodPut, Wrapped: err}
 	}
 
-	resp, err := a.makeRequestWithAdminAccess(resourceType, func(options rest.RequestOptions) (*http.Response, error) {
+	httpResp, err := a.makeRequestWithAdminAccess(resourceType, func(options rest.RequestOptions) (*http.Response, error) {
 		return a.restClient.PUT(ctx, path, bytes.NewReader(data), options)
 	})
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, updateOperation, resourceType, id, err)
+		return api.Response{}, api.ClientError{Resource: resourceName, Identifier: id, Operation: http.MethodPut, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resourceName, Identifier: id, Operation: http.MethodPut, Wrapped: err}
+	}
+	return resp, nil
 }
 
 // List retrieves a list of automation objects of the specified resource
@@ -261,9 +274,10 @@ func (a Client) listPage(ctx context.Context, resourceType ResourceType, wfAdmin
 		opts.QueryParams["adminAccess"] = []string{"true"}
 	}
 
+	resourceName := resourceNames[resourceType]
 	resp, err := a.restClient.GET(ctx, resources[resourceType].Path, opts)
 	if err != nil {
-		return listNextResult{}, fmt.Errorf(errMsg, listOperation, resourceType, err)
+		return listNextResult{}, api.ClientError{Resource: resourceName, Operation: http.MethodGet, Wrapped: err}
 	}
 	res, err := api.NewResponseFromHTTPResponse(resp)
 	if err != nil {
@@ -272,12 +286,12 @@ func (a Client) listPage(ctx context.Context, resourceType ResourceType, wfAdmin
 		if wfAdminAccess && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden {
 			return listNextResult{WfAdminAccess: false}, nil
 		}
-		return listNextResult{}, err
+		return listNextResult{}, api.ClientError{Resource: resourceName, Operation: http.MethodGet, Wrapped: err}
 	}
 
 	result, err := unmarshalJSONList(res.Data)
 	if err != nil {
-		return listNextResult{}, api.NewAPIErrorFromResponseAndBody(resp, res.Data)
+		return listNextResult{}, api.ClientError{Resource: resourceName, Operation: http.MethodGet, Wrapped: api.NewAPIErrorFromResponseAndBody(resp, res.Data)}
 	}
 
 	b := make([][]byte, len(result.Objects))
@@ -335,22 +349,27 @@ func (a Client) makeRequestWithAdminAccess(resourceType ResourceType, request fu
 //   - error: An error if the HTTP call fails or another error happened.
 func (a Client) Delete(ctx context.Context, resourceType ResourceType, id string) (api.Response, error) {
 	if id == "" {
-		return api.Response{}, fmt.Errorf(errMsg, deleteOperation, resourceType, ErrMissingID)
+		return api.Response{}, ErrMissingID
 	}
+
+	resourceName := resourceNames[resourceType]
 	path, err := url.JoinPath(resources[resourceType].Path, id)
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, deleteOperation, resourceType, id, err)
+		return api.Response{}, api.ClientError{Resource: resourceName, Identifier: id, Operation: http.MethodDelete, Wrapped: err}
 	}
 
-	resp, err := a.makeRequestWithAdminAccess(resourceType, func(options rest.RequestOptions) (*http.Response, error) {
+	httpResp, err := a.makeRequestWithAdminAccess(resourceType, func(options rest.RequestOptions) (*http.Response, error) {
 		return a.restClient.DELETE(ctx, path, options)
 	})
-
 	if err != nil {
-		return api.Response{}, fmt.Errorf(errMsgWithId, deleteOperation, resourceType, id, err)
+		return api.Response{}, api.ClientError{Resource: resourceName, Identifier: id, Operation: http.MethodDelete, Wrapped: err}
 	}
 
-	return api.NewResponseFromHTTPResponse(resp)
+	resp, err := api.NewResponseFromHTTPResponse(httpResp)
+	if err != nil {
+		return api.Response{}, api.ClientError{Resource: resourceName, Identifier: id, Operation: http.MethodDelete, Wrapped: err}
+	}
+	return resp, nil
 }
 
 func unmarshalJSONList(body []byte) (listResponse, error) {
