@@ -115,7 +115,7 @@ func (c Client) Get(ctx context.Context, id string) (api.Response, error) {
 		return api.Response{}, idValidationErr
 	}
 
-	path, err := url.JoinPath(directSharesResourcePath, id)
+	path, err := api.JoinPath(directSharesResourcePath, id)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: "failed to construct URL", Wrapped: err}
 	}
@@ -165,7 +165,7 @@ func (c Client) listRecipientsPage(ctx context.Context, id string, pageKey strin
 		ro.QueryParams = url.Values{"page-key": {pageKey}}
 	}
 
-	path, err := url.JoinPath(directSharesResourcePath, id, "recipients")
+	path, err := api.JoinPath(directSharesResourcePath, id, "recipients")
 	if err != nil {
 		return "", api.ListResponse{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: "failed to construct URL", Wrapped: err}
 	}
@@ -215,7 +215,7 @@ func (c Client) AddRecipients(ctx context.Context, id string, data []byte) error
 		return idValidationErr
 	}
 
-	path, err := url.JoinPath(directSharesResourcePath, id, "recipients", "add")
+	path, err := api.JoinPath(directSharesResourcePath, id, "recipients", "add")
 	if err != nil {
 		return api.RuntimeError{Resource: resource, Identifier: id, Reason: "failed to construct URL", Wrapped: err}
 	}
@@ -238,7 +238,7 @@ func (c Client) RemoveRecipients(ctx context.Context, id string, data []byte) er
 		return idValidationErr
 	}
 
-	path, err := url.JoinPath(directSharesResourcePath, id, "recipients", "remove")
+	path, err := api.JoinPath(directSharesResourcePath, id, "recipients", "remove")
 	if err != nil {
 		return api.RuntimeError{Resource: resource, Identifier: id, Reason: "failed to construct URL", Wrapped: err}
 	}
@@ -275,7 +275,7 @@ func (c Client) Delete(ctx context.Context, id string) (err error) {
 		return idValidationErr
 	}
 
-	path, err := url.JoinPath(directSharesResourcePath, id)
+	path, err := api.JoinPath(directSharesResourcePath, id)
 	if err != nil {
 		return api.RuntimeError{Resource: resource, Identifier: id, Reason: "failed to construct URL", Wrapped: err}
 	}

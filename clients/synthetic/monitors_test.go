@@ -213,6 +213,16 @@ func TestGetMonitor(t *testing.T) {
 		assert.Empty(t, resp)
 	})
 
+	t.Run("parent directory id returns error and sends no request", func(t *testing.T) {
+		client := synthetic.NewClient(&rest.Client{})
+
+		resp, err := client.GetMonitor(t.Context(), "..")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource synthetic monitors: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("non-2xx returns APIError", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /platform/synthetic/v1/monitors/id", func(w http.ResponseWriter, r *http.Request) {
@@ -341,6 +351,16 @@ func TestUpdateMonitor(t *testing.T) {
 		assert.Empty(t, resp)
 	})
 
+	t.Run("parent directory id returns error and sends no request", func(t *testing.T) {
+		client := synthetic.NewClient(&rest.Client{})
+
+		resp, err := client.UpdateMonitor(t.Context(), "..", []byte(body))
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource synthetic monitors: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("non-2xx returns APIError", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("PUT /platform/synthetic/v1/monitors/id", func(w http.ResponseWriter, r *http.Request) {
@@ -399,6 +419,15 @@ func TestDeleteMonitor(t *testing.T) {
 
 		err := client.DeleteMonitor(t.Context(), "")
 		require.ErrorIs(t, err, api.ValidationError{Resource: "synthetic monitors", Field: "id", Reason: "is empty"})
+	})
+
+	t.Run("parent directory id returns error and sends no request", func(t *testing.T) {
+		client := synthetic.NewClient(&rest.Client{})
+
+		err := client.DeleteMonitor(t.Context(), "..")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource synthetic monitors: failed to construct URL. invalid path segment: ".."`)
 	})
 
 	t.Run("non-2xx returns APIError", func(t *testing.T) {

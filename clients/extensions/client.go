@@ -99,7 +99,7 @@ func (c Client) ListExtensionVersions(ctx context.Context, extensionName string)
 		return nil, extensionNameValidationErr
 	}
 
-	path, err := url.JoinPath(extensionsResourcePath, extensionName)
+	path, err := api.JoinPath(extensionsResourcePath, extensionName)
 	if err != nil {
 		return nil, api.RuntimeError{Resource: extensionsResource, Identifier: extensionName, Reason: urlCreationErrMsg, Wrapped: err}
 	}
@@ -113,7 +113,7 @@ func (c Client) ListMonitoringConfigurations(ctx context.Context, extensionName 
 		return nil, extensionNameValidationErr
 	}
 
-	path, err := url.JoinPath(extensionsResourcePath, extensionName, monitoringResourcePath)
+	path, err := api.JoinPath(extensionsResourcePath, extensionName, monitoringResourcePath)
 	if err != nil {
 		return nil, api.RuntimeError{Resource: monitoringConfigurationsResource, Identifier: extensionName, Reason: urlCreationErrMsg, Wrapped: err}
 	}
@@ -199,7 +199,7 @@ func (c Client) GetEnvironmentConfiguration(ctx context.Context, extensionName s
 		return api.Response{}, extensionNameValidationErr
 	}
 
-	path, err := url.JoinPath(extensionsResourcePath, extensionName, environmentConfigurationPath)
+	path, err := api.JoinPath(extensionsResourcePath, extensionName, environmentConfigurationPath)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: environmentConfigurationResource, Identifier: extensionName, Reason: urlCreationErrMsg, Wrapped: err}
 	}
@@ -225,7 +225,7 @@ func (c Client) GetMonitoringConfiguration(ctx context.Context, extensionName st
 		return api.Response{}, configurationIDValidationErr
 	}
 
-	path, err := url.JoinPath(extensionsResourcePath, extensionName, monitoringResourcePath, configurationID)
+	path, err := api.JoinPath(extensionsResourcePath, extensionName, monitoringResourcePath, configurationID)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: monitoringConfigurationsResource, Identifier: configurationID, Reason: urlCreationErrMsg, Wrapped: err}
 	}
@@ -248,7 +248,7 @@ func (c Client) CreateMonitoringConfiguration(ctx context.Context, extensionName
 		return api.Response{}, extensionNameValidationErr
 	}
 
-	path, err := url.JoinPath(extensionsResourcePath, extensionName, monitoringResourcePath)
+	path, err := api.JoinPath(extensionsResourcePath, extensionName, monitoringResourcePath)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: monitoringConfigurationsResource, Identifier: extensionName, Reason: urlCreationErrMsg, Wrapped: err}
 	}
@@ -274,7 +274,7 @@ func (c Client) UpdateMonitoringConfiguration(ctx context.Context, extensionName
 		return api.Response{}, configurationIDValidationErr
 	}
 
-	path, err := url.JoinPath(extensionsResourcePath, extensionName, monitoringResourcePath, configurationID)
+	path, err := api.JoinPath(extensionsResourcePath, extensionName, monitoringResourcePath, configurationID)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: monitoringConfigurationsResource, Identifier: configurationID, Reason: urlCreationErrMsg, Wrapped: err}
 	}
@@ -300,7 +300,7 @@ func (c Client) DeleteMonitoringConfiguration(ctx context.Context, extensionName
 		return configurationIDValidationErr
 	}
 
-	path, err := url.JoinPath(extensionsResourcePath, extensionName, monitoringResourcePath, configurationID)
+	path, err := api.JoinPath(extensionsResourcePath, extensionName, monitoringResourcePath, configurationID)
 	if err != nil {
 		return api.RuntimeError{Resource: monitoringConfigurationsResource, Identifier: configurationID, Reason: urlCreationErrMsg, Wrapped: err}
 	}

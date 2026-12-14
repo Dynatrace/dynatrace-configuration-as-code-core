@@ -141,7 +141,7 @@ func (c Client) Get(ctx context.Context, entryID string) (api.Response, error) {
 		return api.Response{}, errEntryIDEmpty
 	}
 
-	path, err := url.JoinPath(resourcePath, entryID)
+	path, err := api.JoinPath(resourcePath, entryID)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: entryID, Reason: urlCreationErrMsg, Wrapped: err}
 	}
@@ -178,7 +178,7 @@ func (c Client) Update(ctx context.Context, entryID string, data []byte) (api.Re
 		return api.Response{}, errEntryIDEmpty
 	}
 
-	path, err := url.JoinPath(resourcePath, entryID)
+	path, err := api.JoinPath(resourcePath, entryID)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: entryID, Reason: urlCreationErrMsg, Wrapped: err}
 	}
@@ -201,7 +201,7 @@ func (c Client) Delete(ctx context.Context, entryID string) (api.Response, error
 		return api.Response{}, errEntryIDEmpty
 	}
 
-	path, err := url.JoinPath(resourcePath, entryID)
+	path, err := api.JoinPath(resourcePath, entryID)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: entryID, Reason: urlCreationErrMsg, Wrapped: err}
 	}

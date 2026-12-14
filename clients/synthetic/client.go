@@ -26,6 +26,8 @@ import (
 // basePath is the root path of the platform Synthetic v1 API.
 const basePath = "platform/synthetic/v1"
 
+const urlCreationErrMsg = "failed to construct URL"
+
 // NewClient creates a new Synthetic client using the given rest.Client.
 func NewClient(client *rest.Client) *Client {
 	return &Client{restClient: client}

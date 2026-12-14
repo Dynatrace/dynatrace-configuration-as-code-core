@@ -96,7 +96,7 @@ func NewClient(client *rest.Client, option ...Option) *Client {
 //   - Response: A Response containing the result of the HTTP call, including status code and data.
 //   - error: An error if the HTTP call fails or another error happened.
 func (c Client) Get(ctx context.Context, bucketName string) (api.Response, error) {
-	path, err := url.JoinPath(endpointPath, bucketName)
+	path, err := api.JoinPath(endpointPath, bucketName)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: bucketName, Reason: urlCreationErrMsg, Wrapped: err}
 	}
@@ -203,7 +203,7 @@ func (c Client) Delete(ctx context.Context, bucketName string) (api.Response, er
 	if bucketName == "" {
 		return api.Response{}, bucketNameValidationErr
 	}
-	path, err := url.JoinPath(endpointPath, bucketName)
+	path, err := api.JoinPath(endpointPath, bucketName)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: bucketName, Reason: urlCreationErrMsg, Wrapped: err}
 	}
@@ -278,7 +278,7 @@ func (c Client) Update(ctx context.Context, bucketName string, data []byte) (api
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: bucketName, Reason: "unable to marshal data", Wrapped: err}
 	}
 
-	path, err := url.JoinPath(endpointPath, bucketName)
+	path, err := api.JoinPath(endpointPath, bucketName)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: bucketName, Reason: urlCreationErrMsg, Wrapped: err}
 	}

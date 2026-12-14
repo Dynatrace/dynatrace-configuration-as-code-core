@@ -26,14 +26,12 @@ import (
 )
 
 const (
-	endpointPath = "platform/slo/v1/slos"
-	resource     = "slo"
+	endpointPath      = "platform/slo/v1/slos"
+	resource          = "slo"
+	urlCreationErrMsg = "failed to construct URL"
 )
 
-var (
-	basePath        = url.URL{Path: endpointPath}
-	idValidationErr = api.ValidationError{Resource: resource, Field: "id", Reason: "is empty"}
-)
+var idValidationErr = api.ValidationError{Resource: resource, Field: "id", Reason: "is empty"}
 
 func NewClient(client *rest.Client) *Client {
 	c := &Client{
@@ -85,7 +83,11 @@ func (c *Client) Get(ctx context.Context, id string) (api.Response, error) {
 		return api.Response{}, idValidationErr
 	}
 
-	path := basePath.JoinPath(id).String()
+	path, err := api.JoinPath(endpointPath, id)
+	if err != nil {
+		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
+
 	httpResp, err := c.restClient.GET(ctx, path, rest.RequestOptions{})
 	if err != nil {
 		return api.Response{}, api.ClientError{Resource: resource, Identifier: id, Operation: http.MethodGet, Wrapped: err}
@@ -126,7 +128,11 @@ func (c *Client) Update(ctx context.Context, id string, body []byte) (api.Respon
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: "failed to read optimistic locking version", Wrapped: err}
 	}
 
-	path := basePath.JoinPath(id).String()
+	path, err := api.JoinPath(endpointPath, id)
+	if err != nil {
+		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
+
 	httpResp, err := c.restClient.PUT(ctx, path, bytes.NewReader(body), rest.RequestOptions{
 		QueryParams: url.Values{"optimistic-locking-version": []string{version}},
 	})
@@ -156,7 +162,11 @@ func (c *Client) Delete(ctx context.Context, id string) (api.Response, error) {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: "failed to read optimistic locking version", Wrapped: err}
 	}
 
-	path := basePath.JoinPath(id).String()
+	path, err := api.JoinPath(endpointPath, id)
+	if err != nil {
+		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
+
 	httpResp, err := c.restClient.DELETE(ctx, path, rest.RequestOptions{
 		QueryParams: url.Values{"optimistic-locking-version": []string{version}},
 	})

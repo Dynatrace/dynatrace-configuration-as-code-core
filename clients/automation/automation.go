@@ -35,7 +35,7 @@ type Resource struct {
 	// Path is the API path to be used for this resource
 	Path string
 	// GetPath returns the URL path for single-resource GET requests given a resource ID.
-	// If nil, the Get method falls back to url.JoinPath(Path, id).
+	// If nil, the Get method falls back to api.JoinPath(Path, id).
 	GetPath func(id string) (string, error)
 }
 
@@ -59,7 +59,7 @@ var (
 		Workflows: {
 			Path: "/platform/automation/v1/workflows",
 			GetPath: func(id string) (string, error) {
-				return url.JoinPath("/platform/automation/v1/workflows", id)
+				return api.JoinPath("/platform/automation/v1/workflows", id)
 			},
 		},
 		BusinessCalendars: {Path: "/platform/automation/v1/business-calendars"},
@@ -132,7 +132,7 @@ func (a Client) Get(ctx context.Context, resourceType ResourceType, id string) (
 	getPath := r.GetPath
 	if getPath == nil {
 		getPath = func(id string) (string, error) {
-			return url.JoinPath(r.Path, id)
+			return api.JoinPath(r.Path, id)
 		}
 	}
 	path, err := getPath(id)
@@ -204,7 +204,7 @@ func (a Client) Update(ctx context.Context, resourceType ResourceType, id string
 	if err := rmIDField(&data); err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resourceName, Identifier: id, Reason: "unable to remove id field from payload", Wrapped: err}
 	}
-	path, err := url.JoinPath(resources[resourceType].Path, id)
+	path, err := api.JoinPath(resources[resourceType].Path, id)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resourceName, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
 	}
@@ -357,7 +357,7 @@ func (a Client) Delete(ctx context.Context, resourceType ResourceType, id string
 	}
 
 	resourceName := resourceNames[resourceType]
-	path, err := url.JoinPath(resources[resourceType].Path, id)
+	path, err := api.JoinPath(resources[resourceType].Path, id)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resourceName, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
 	}

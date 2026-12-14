@@ -257,7 +257,7 @@ func (c Client) patchWithRetry(ctx context.Context, id string, version int, meta
 }
 
 func (c Client) patch(ctx context.Context, id string, version int, meta Metadata, content []byte) (api.Response, error) {
-	path, err := url.JoinPath(documentResourcePath, id)
+	path, err := api.JoinPath(documentResourcePath, id)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: documentsResource, Identifier: id, Reason: "failed to construct URL", Wrapped: err}
 	}
@@ -291,7 +291,7 @@ func (c Client) patch(ctx context.Context, id string, version int, meta Metadata
 }
 
 func (c Client) get(ctx context.Context, id string, readContent bool) (Response, error) {
-	path, err := url.JoinPath(documentResourcePath, id)
+	path, err := api.JoinPath(documentResourcePath, id)
 	if err != nil {
 		return Response{}, api.RuntimeError{Resource: documentsResource, Identifier: id, Reason: "failed to construct URL", Wrapped: err}
 	}
@@ -367,7 +367,7 @@ func (c Client) delete(ctx context.Context, id string) error {
 		return err
 	}
 
-	path, err := url.JoinPath(documentResourcePath, id)
+	path, err := api.JoinPath(documentResourcePath, id)
 	if err != nil {
 		return api.RuntimeError{Resource: documentsResource, Identifier: id, Reason: "failed to construct URL", Wrapped: err}
 	}
@@ -388,7 +388,7 @@ func (c Client) delete(ctx context.Context, id string) error {
 }
 
 func (c Client) trash(ctx context.Context, id string) error {
-	path, err := url.JoinPath(trashResourcePath, id)
+	path, err := api.JoinPath(trashResourcePath, id)
 	if err != nil {
 		return api.RuntimeError{Resource: trashResource, Identifier: id, Reason: "failed to construct URL", Wrapped: err}
 	}

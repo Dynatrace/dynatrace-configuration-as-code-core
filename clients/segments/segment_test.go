@@ -85,6 +85,16 @@ func TestGet(t *testing.T) {
 		assert.Empty(t, actual)
 	})
 
+	t.Run("when called with a parent directory id, returns an error without sending a request", func(t *testing.T) {
+		client := segments.NewClient(&rest.Client{})
+
+		actual, err := client.Get(t.Context(), "..")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource segments: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, actual)
+	})
+
 	t.Run("ID doesn't exists on server returns API error", func(t *testing.T) {
 		apiResponse := `{
   "error": {
@@ -362,6 +372,16 @@ func TestUpdate(t *testing.T) {
 		_, err := client.Update(t.Context(), "", []byte(``))
 		require.Error(t, err)
 	})
+
+	t.Run("when called with a parent directory id, returns an error without sending a request", func(t *testing.T) {
+		client := segments.NewClient(&rest.Client{})
+
+		actual, err := client.Update(t.Context(), "..", []byte(``))
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource segments: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, actual)
+	})
 	t.Run("unexpected error while checking for status on server", func(t *testing.T) {
 		payload := `{
   "uid": "qW5qn449RsG",
@@ -636,6 +656,16 @@ func TestDelete(t *testing.T) {
 		_, err := client.Delete(t.Context(), "")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "id")
+	})
+
+	t.Run("when called with a parent directory id, returns an error without sending a request", func(t *testing.T) {
+		client := segments.NewClient(&rest.Client{})
+
+		actual, err := client.Delete(t.Context(), "..")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource segments: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, actual)
 	})
 	t.Run("ID doesn't exists on server returns error", func(t *testing.T) {
 		apiResponse := `{
