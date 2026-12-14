@@ -29,8 +29,6 @@ const (
 	nodesResource = "synthetic nodes"
 )
 
-var nodesBasePath = url.URL{Path: nodesPath}
-
 // ListNodesOptions are the optional filters for ListNodes.
 type ListNodesOptions struct {
 	// AssignedToLocation returns only nodes assigned to a location (true) or only unassigned nodes (false).
@@ -65,7 +63,10 @@ func (c *Client) GetNode(ctx context.Context, id string) (api.Response, error) {
 		return api.Response{}, api.ValidationError{Resource: nodesResource, Field: "id", Reason: "is empty"}
 	}
 
-	path := nodesBasePath.JoinPath(id).String()
+	path, err := api.JoinPath(nodesPath, id)
+	if err != nil {
+		return api.Response{}, api.RuntimeError{Resource: nodesResource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
 	httpResp, err := c.restClient.GET(ctx, path, rest.RequestOptions{})
 	if err != nil {
 		return api.Response{}, api.ClientError{Resource: nodesResource, Identifier: id, Operation: http.MethodGet, Wrapped: err}

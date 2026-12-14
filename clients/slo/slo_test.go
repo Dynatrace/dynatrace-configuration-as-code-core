@@ -187,6 +187,15 @@ func TestGet(t *testing.T) {
 		assert.Empty(t, actual)
 	})
 
+	t.Run("when called with an id containing path traversal, returns an error without sending a request", func(t *testing.T) {
+		client := slo.NewClient(&rest.Client{})
+
+		actual, err := client.Get(t.Context(), "../../other/resource")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.Empty(t, actual)
+	})
+
 	t.Run("successful request for requested ID", func(t *testing.T) {
 		getResponse := `{
   "name": "New SLO",

@@ -30,7 +30,6 @@ const (
 )
 
 var (
-	monitorsBasePath     = url.URL{Path: monitorsPath}
 	monitorsMissingIDErr = api.ValidationError{Resource: monitorsResource, Field: "id", Reason: "is empty"}
 )
 
@@ -64,7 +63,10 @@ func (c *Client) GetMonitor(ctx context.Context, id string) (api.Response, error
 		return api.Response{}, monitorsMissingIDErr
 	}
 
-	path := monitorsBasePath.JoinPath(id).String()
+	path, err := api.JoinPath(monitorsPath, id)
+	if err != nil {
+		return api.Response{}, api.RuntimeError{Resource: monitorsResource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
 	httpResp, err := c.restClient.GET(ctx, path, rest.RequestOptions{})
 	if err != nil {
 		return api.Response{}, api.ClientError{Resource: monitorsResource, Identifier: id, Operation: http.MethodGet, Wrapped: err}
@@ -97,7 +99,10 @@ func (c *Client) UpdateMonitor(ctx context.Context, id string, body []byte) (api
 		return api.Response{}, monitorsMissingIDErr
 	}
 
-	path := monitorsBasePath.JoinPath(id).String()
+	path, err := api.JoinPath(monitorsPath, id)
+	if err != nil {
+		return api.Response{}, api.RuntimeError{Resource: monitorsResource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
 	httpResp, err := c.restClient.PUT(ctx, path, bytes.NewReader(body), rest.RequestOptions{})
 	if err != nil {
 		return api.Response{}, api.ClientError{Resource: monitorsResource, Identifier: id, Operation: http.MethodPut, Wrapped: err}
@@ -116,7 +121,10 @@ func (c *Client) DeleteMonitor(ctx context.Context, id string) error {
 		return monitorsMissingIDErr
 	}
 
-	path := monitorsBasePath.JoinPath(id).String()
+	path, err := api.JoinPath(monitorsPath, id)
+	if err != nil {
+		return api.RuntimeError{Resource: monitorsResource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
 	httpResp, err := c.restClient.DELETE(ctx, path, rest.RequestOptions{})
 	if err != nil {
 		return api.ClientError{Resource: monitorsResource, Identifier: id, Operation: http.MethodDelete, Wrapped: err}

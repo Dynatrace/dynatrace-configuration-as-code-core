@@ -30,6 +30,7 @@ import (
 
 const endpointPath = "platform/storage/filter-segments/v1/filter-segments"
 const resource = "segments"
+const urlCreationErrMsg = "failed to construct URL"
 
 var basePath = url.URL{Path: endpointPath}
 var idValidationErr = api.ValidationError{Resource: resource, Field: "id", Reason: "is empty"}
@@ -82,7 +83,10 @@ func (c Client) Get(ctx context.Context, id string) (api.Response, error) {
 		return api.Response{}, idValidationErr
 	}
 
-	path := basePath.JoinPath(id).String()
+	path, err := api.JoinPath(endpointPath, id)
+	if err != nil {
+		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
 	resp, err := c.restClient.GET(ctx, path, rest.RequestOptions{
 		QueryParams: url.Values{"add-fields": []string{"INCLUDES", "VARIABLES", "EXTERNALID", "RESOURCECONTEXT"}},
 	})
@@ -140,7 +144,10 @@ func (c Client) Update(ctx context.Context, id string, body []byte) (api.Respons
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: "failed to add owner and UID", Wrapped: err}
 	}
 
-	path := basePath.JoinPath(id).String()
+	path, err := api.JoinPath(endpointPath, id)
+	if err != nil {
+		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
 	resp, err := c.restClient.PUT(ctx, path, bytes.NewReader(body), rest.RequestOptions{
 		QueryParams: map[string][]string{"optimistic-locking-version": {strconv.Itoa(getResponse.Version)}}})
 	if err != nil {
@@ -159,7 +166,10 @@ func (c Client) Delete(ctx context.Context, id string) (api.Response, error) {
 		return api.Response{}, idValidationErr
 	}
 
-	path := basePath.JoinPath(id).String()
+	path, err := api.JoinPath(endpointPath, id)
+	if err != nil {
+		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
 	resp, err := c.restClient.DELETE(ctx, path, rest.RequestOptions{})
 	if err != nil {
 		return api.Response{}, api.ClientError{Resource: resource, Operation: http.MethodDelete, Identifier: id, Wrapped: err}

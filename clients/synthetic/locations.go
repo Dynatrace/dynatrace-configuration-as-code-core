@@ -33,7 +33,6 @@ const (
 )
 
 var (
-	locationsBasePath    = url.URL{Path: locationsPath}
 	locationIDEmptyError = api.ValidationError{Resource: locationsResource, Field: "id", Reason: "is empty"}
 )
 
@@ -76,7 +75,10 @@ func (c *Client) GetLocation(ctx context.Context, id string) (api.Response, erro
 		return api.Response{}, locationIDEmptyError
 	}
 
-	path := locationsBasePath.JoinPath(id).String()
+	path, err := api.JoinPath(locationsPath, id)
+	if err != nil {
+		return api.Response{}, api.RuntimeError{Resource: locationsResource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
 	httpResp, err := c.restClient.GET(ctx, path, rest.RequestOptions{})
 	if err != nil {
 		return api.Response{}, api.ClientError{Resource: locationsResource, Identifier: id, Operation: http.MethodGet, Wrapped: err}
@@ -109,7 +111,10 @@ func (c *Client) UpdateLocation(ctx context.Context, id string, body []byte) (ap
 		return api.Response{}, locationIDEmptyError
 	}
 
-	path := locationsBasePath.JoinPath(id).String()
+	path, err := api.JoinPath(locationsPath, id)
+	if err != nil {
+		return api.Response{}, api.RuntimeError{Resource: locationsResource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
 	httpResp, err := c.restClient.PUT(ctx, path, bytes.NewReader(body), rest.RequestOptions{})
 	if err != nil {
 		return api.Response{}, api.ClientError{Resource: locationsResource, Identifier: id, Operation: http.MethodPut, Wrapped: err}
@@ -128,7 +133,10 @@ func (c *Client) DeleteLocation(ctx context.Context, id string) error {
 		return locationIDEmptyError
 	}
 
-	path := locationsBasePath.JoinPath(id).String()
+	path, err := api.JoinPath(locationsPath, id)
+	if err != nil {
+		return api.RuntimeError{Resource: locationsResource, Identifier: id, Reason: urlCreationErrMsg, Wrapped: err}
+	}
 	httpResp, err := c.restClient.DELETE(ctx, path, rest.RequestOptions{})
 	if err != nil {
 		return api.ClientError{Resource: locationsResource, Identifier: id, Operation: http.MethodDelete, Wrapped: err}

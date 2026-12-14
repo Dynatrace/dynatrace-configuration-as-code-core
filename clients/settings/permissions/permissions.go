@@ -48,11 +48,11 @@ func NewClient(client *rest.Client) *Client {
 }
 
 func (c *Client) GetAllAccessors(ctx context.Context, objectID string, adminAccess bool) (api.Response, error) {
-	return c.get(ctx, objectID, "", "", adminAccess)
+	return c.get(ctx, objectID, adminAccess)
 }
 
 func (c *Client) GetAllUsersAccessor(ctx context.Context, objectID string, adminAccess bool) (api.Response, error) {
-	return c.get(ctx, objectID, allUsersAccessorType, "", adminAccess)
+	return c.get(ctx, objectID, adminAccess, allUsersAccessorType)
 }
 
 func (c *Client) GetAccessor(ctx context.Context, objectID string, accessorType string, accessorID string, adminAccess bool) (api.Response, error) {
@@ -60,15 +60,15 @@ func (c *Client) GetAccessor(ctx context.Context, objectID string, accessorType 
 		return api.Response{}, err
 	}
 
-	return c.get(ctx, objectID, accessorType, accessorID, adminAccess)
+	return c.get(ctx, objectID, adminAccess, accessorType, accessorID)
 }
 
-func (c *Client) get(ctx context.Context, objectID string, accessorType string, accessorID string, adminAccess bool) (api.Response, error) {
+func (c *Client) get(ctx context.Context, objectID string, adminAccess bool, accessorSegments ...string) (api.Response, error) {
 	if objectID == "" {
 		return api.Response{}, objectIDValidationErr
 	}
 
-	path, err := url.JoinPath(endpointConfigPath, objectID, permissionResourcePath, accessorType, accessorID)
+	path, err := permissionPath(objectID, accessorSegments...)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: objectID, Reason: "failed to construct URL", Wrapped: err}
 	}
@@ -90,7 +90,7 @@ func (c *Client) Create(ctx context.Context, objectID string, adminAccess bool, 
 		return api.Response{}, objectIDValidationErr
 	}
 
-	path, err := url.JoinPath(endpointConfigPath, objectID, permissionResourcePath)
+	path, err := permissionPath(objectID)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: objectID, Reason: "failed to construct URL", Wrapped: err}
 	}
@@ -108,7 +108,7 @@ func (c *Client) Create(ctx context.Context, objectID string, adminAccess bool, 
 }
 
 func (c *Client) UpdateAllUsersAccessor(ctx context.Context, objectID string, adminAccess bool, body []byte) (api.Response, error) {
-	return c.update(ctx, objectID, allUsersAccessorType, "", adminAccess, body)
+	return c.update(ctx, objectID, adminAccess, body, allUsersAccessorType)
 }
 
 func (c *Client) UpdateAccessor(ctx context.Context, objectID string, accessorType string, accessorID string, adminAccess bool, body []byte) (api.Response, error) {
@@ -116,15 +116,15 @@ func (c *Client) UpdateAccessor(ctx context.Context, objectID string, accessorTy
 		return api.Response{}, err
 	}
 
-	return c.update(ctx, objectID, accessorType, accessorID, adminAccess, body)
+	return c.update(ctx, objectID, adminAccess, body, accessorType, accessorID)
 }
 
-func (c *Client) update(ctx context.Context, objectID string, accessorType string, accessorID string, adminAccess bool, body []byte) (api.Response, error) {
+func (c *Client) update(ctx context.Context, objectID string, adminAccess bool, body []byte, accessorSegments ...string) (api.Response, error) {
 	if objectID == "" {
 		return api.Response{}, objectIDValidationErr
 	}
 
-	path, err := url.JoinPath(endpointConfigPath, objectID, permissionResourcePath, accessorType, accessorID)
+	path, err := permissionPath(objectID, accessorSegments...)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: objectID, Reason: "failed to construct URL", Wrapped: err}
 	}
@@ -142,7 +142,7 @@ func (c *Client) update(ctx context.Context, objectID string, accessorType strin
 }
 
 func (c *Client) DeleteAllUsersAccessor(ctx context.Context, objectID string, adminAccess bool) (api.Response, error) {
-	return c.delete(ctx, objectID, allUsersAccessorType, "", adminAccess)
+	return c.delete(ctx, objectID, adminAccess, allUsersAccessorType)
 }
 
 func (c *Client) DeleteAccessor(ctx context.Context, objectID string, accessorType string, accessorID string, adminAccess bool) (api.Response, error) {
@@ -150,15 +150,15 @@ func (c *Client) DeleteAccessor(ctx context.Context, objectID string, accessorTy
 		return api.Response{}, err
 	}
 
-	return c.delete(ctx, objectID, accessorType, accessorID, adminAccess)
+	return c.delete(ctx, objectID, adminAccess, accessorType, accessorID)
 }
 
-func (c *Client) delete(ctx context.Context, objectID string, accessorType string, accessorID string, adminAccess bool) (api.Response, error) {
+func (c *Client) delete(ctx context.Context, objectID string, adminAccess bool, accessorSegments ...string) (api.Response, error) {
 	if objectID == "" {
 		return api.Response{}, objectIDValidationErr
 	}
 
-	path, err := url.JoinPath(endpointConfigPath, objectID, permissionResourcePath, accessorType, accessorID)
+	path, err := permissionPath(objectID, accessorSegments...)
 	if err != nil {
 		return api.Response{}, api.RuntimeError{Resource: resource, Identifier: objectID, Reason: "failed to construct URL", Wrapped: err}
 	}
@@ -183,6 +183,10 @@ func validateAccessor(accessorType string, accessorID string) error {
 		return accessorIDValidationErr
 	}
 	return nil
+}
+
+func permissionPath(objectID string, accessorSegments ...string) (string, error) {
+	return api.JoinPath(endpointConfigPath, append([]string{objectID, permissionResourcePath}, accessorSegments...)...)
 }
 
 func getRequestOptions(adminAccess bool) rest.RequestOptions {

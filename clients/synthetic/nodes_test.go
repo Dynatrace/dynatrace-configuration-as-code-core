@@ -178,6 +178,16 @@ func TestGetNode(t *testing.T) {
 		assert.Empty(t, resp)
 	})
 
+	t.Run("parent directory id returns error and sends no request", func(t *testing.T) {
+		client := synthetic.NewClient(&rest.Client{})
+
+		resp, err := client.GetNode(t.Context(), "..")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource synthetic nodes: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("non-2xx returns APIError", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /platform/synthetic/v1/nodes/id", func(w http.ResponseWriter, r *http.Request) {
