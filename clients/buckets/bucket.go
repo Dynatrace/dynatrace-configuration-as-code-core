@@ -88,8 +88,6 @@ func NewClient(client *rest.Client, option ...Option) *Client {
 //
 // If the HTTP request to the server fails, the method returns an empty Response and an error explaining the issue.
 //
-// If you wish to receive logs from this method supply a logger inside the context using logr.NewContext.
-//
 // Parameters:
 //   - ctx: Context for controlling the HTTP operation's lifecycle.
 //   - bucketName: The name of the bucket to be retrieved.
@@ -121,10 +119,8 @@ func (c Client) Get(ctx context.Context, bucketName string) (api.Response, error
 //
 // If the HTTP request to the server fails, the method returns an empty slice and an error explaining the issue.
 //
-// If you wish to receive logs from this method supply a logger inside the context using logr.NewContext.
-//
 // Parameters:
-//   - ctx: Context for controlling the HTTP operation's lifecycle. Possibly containing a logger created with logr.NewContext.
+//   - ctx: Context for controlling the HTTP operation's lifecycle.
 //
 // Returns:
 //   - []Response: A slice of bucket Response containing the individual buckets resulting from the HTTP call, including status code and data.
@@ -166,10 +162,8 @@ func (c Client) List(ctx context.Context) (ListResponse, error) {
 // If setting the bucket name in the data encounters an error, or if the HTTP request to the server
 // fails, the function returns an empty Response and an error explaining the issue.
 //
-// If you wish to receive logs from this method supply a logger inside the context using logr.NewContext.
-//
 // Parameters:
-//   - ctx: Context for controlling the HTTP operation's lifecycle. Possibly containing a logger created with logr.NewContext.
+//   - ctx: Context for controlling the HTTP operation's lifecycle.
 //   - bucketName: The name of the bucket to be created.
 //   - data: The data containing information about the new bucket.
 //
@@ -198,10 +192,8 @@ func (c Client) Create(ctx context.Context, bucketName string, data []byte) (api
 // If the provided bucketName is empty, the function returns an error indicating that the bucketName must be non-empty.
 // If the HTTP request to the server fails, the method returns an empty Response and an error explaining the issue.
 //
-// If you wish to receive logs from this method supply a logger inside the context using logr.NewContext.
-//
 // Parameters:
-//   - ctx: Context for controlling the deletion operation's lifecycle. Possibly containing a logger created with logr.NewContext.
+//   - ctx: Context for controlling the deletion operation's lifecycle.
 //   - bucketName: The name of the bucket to be deleted.
 //
 // Returns:
@@ -242,10 +234,8 @@ func (c Client) Delete(ctx context.Context, bucketName string) (api.Response, er
 // Update will not make an HTTP call, as this would needlessly increase the buckets version.
 // This is transparent to callers and a normal StatusCode 200 Response is returned.
 //
-// If you wish to receive logs from this method supply a logger inside the context using logr.NewContext.
-//
 // Parameters:
-//   - ctx: Context for controlling the HTTP operation's lifecycle. Possibly containing a logger created with logr.NewContext.
+//   - ctx: Context for controlling the HTTP operation's lifecycle.
 //   - bucketName: The name of the bucket to be updated.
 //   - data: The new data to be assigned to the bucket.
 //

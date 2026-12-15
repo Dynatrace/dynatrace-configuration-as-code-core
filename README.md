@@ -149,20 +149,7 @@ if err != nil {
 ````
 
 ### Logging
-
-The library uses [logr](https://github.com/go-logr/logr), a simple logging interface for Go.
-Hence, it can be used with a wide range of known logging libraries for Go.
-Per default, the library does not log anything. If you want to turn logging on you need to carry
-a logger to each library method via its context argument.
-
-To do this, use [logr.NewContext](https://pkg.go.dev/github.com/go-logr/logr#NewContext).
-
-For example, if you wish to use [Logrus](https://github.com/sirupsen/logrus) for logging:
-
-```go
-ctx := logr.NewContext(context.TODO(), logrusr.New(logrus.New()))
-resp, err := ctx.Get(ctx,"...")
-```
+The library uses [slog](https://pkg.go.dev/log/slog).
 
 ### Tracking and logging HTTP requests/responses
 If you want to keep track or just log all HTTP requests/responses happening as part of the execution of the clients, you can implement an `HTTPListener` and attach it to the client.
