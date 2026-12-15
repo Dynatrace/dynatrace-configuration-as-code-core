@@ -80,8 +80,8 @@ func TestGet(t *testing.T) {
 
 		actual, err := client.Get(t.Context(), "")
 
-		assert.Error(t, err)
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "segments", Field: "id", Reason: "is empty"})
+		require.Error(t, err)
+		require.ErrorIs(t, err, api.ValidationError{Resource: "segments", Field: "id", Reason: "is empty"})
 		assert.Empty(t, actual)
 	})
 
@@ -111,7 +111,7 @@ func TestGet(t *testing.T) {
 		assert.Empty(t, resp)
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, apiResponse, string(apiErr.Body))
 	})
@@ -154,7 +154,7 @@ func TestGet(t *testing.T) {
 		resp, err := client.Get(t.Context(), "uid")
 
 		assert.NotEmpty(t, resp)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, apiResponse, string(resp.Data))
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
 	})
@@ -178,7 +178,7 @@ func TestGetAll(t *testing.T) {
 		resp, err := client.GetAll(t.Context())
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
 		errors.As(err, &apiErr)
@@ -209,7 +209,7 @@ func TestGetAll(t *testing.T) {
 		resp, err := client.GetAll(t.Context())
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
 		errors.As(err, &apiErr)
@@ -269,7 +269,7 @@ func TestGetAll(t *testing.T) {
 		resp, err := client.GetAll(t.Context())
 
 		assert.NotEmpty(t, resp)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Len(t, resp, 2)
 		for k := 1; k < len(expectedResponse); k++ {
 			assert.Equal(t, expectedResponse[k], string(resp[k-1].Data))
@@ -303,7 +303,7 @@ func TestCreate(t *testing.T) {
 		client := segments.NewClient(rest.NewClient(url, server.Client()))
 
 		_, err := client.Create(t.Context(), []byte(payload))
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 	t.Run("error returned from client, expected error", func(t *testing.T) {
 		httpClient := &http.Client{}
@@ -311,7 +311,7 @@ func TestCreate(t *testing.T) {
 		client := segments.NewClient(rest.NewClient(path, httpClient))
 
 		_, err := client.Create(t.Context(), []byte(payload))
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 	t.Run("successfully created new entity on server", func(t *testing.T) {
 		apiResponse := `{
@@ -342,7 +342,7 @@ func TestCreate(t *testing.T) {
 		resp, err := client.Create(t.Context(), []byte(payload))
 
 		assert.NotEmpty(t, resp)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, apiResponse, string(resp.Data))
 		assert.Equal(t, http.StatusCreated, resp.StatusCode)
 	})
@@ -355,7 +355,7 @@ func TestUpdate(t *testing.T) {
 		client := segments.NewClient(rest.NewClient(path, httpClient))
 
 		_, err := client.Update(t.Context(), "id", []byte(``))
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 	t.Run("id not provided, expecting validation error", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -367,7 +367,7 @@ func TestUpdate(t *testing.T) {
 		client := segments.NewClient(rest.NewClient(url, server.Client()))
 
 		_, err := client.Update(t.Context(), "", []byte(``))
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 	t.Run("unexpected error while checking for status on server", func(t *testing.T) {
 		payload := `{
@@ -464,7 +464,7 @@ func TestUpdate(t *testing.T) {
 		resp, err := client.Update(t.Context(), uid, []byte(payload))
 
 		assert.NotEmpty(t, resp)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Empty(t, string(resp.Data))
 		assert.Equal(t, http.StatusNoContent, resp.StatusCode)
 	})
@@ -526,7 +526,7 @@ func TestUpdate(t *testing.T) {
 		resp, err := client.Update(t.Context(), uid, []byte(payload))
 
 		assert.NotEmpty(t, resp)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Empty(t, string(resp.Data))
 		assert.Equal(t, http.StatusNoContent, resp.StatusCode)
 	})
@@ -586,7 +586,7 @@ func TestUpdate(t *testing.T) {
 		resp, err := client.Update(t.Context(), uid, []byte(payload))
 
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 	t.Run("error test case, malformed payload provided to update", func(t *testing.T) {
 		uid := "D82a1jdA23a"
@@ -635,7 +635,7 @@ func TestUpdate(t *testing.T) {
 		resp, err := client.Update(t.Context(), uid, []byte(payload))
 
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 }
 
@@ -646,7 +646,7 @@ func TestDelete(t *testing.T) {
 		client := segments.NewClient(rest.NewClient(path, httpClient))
 
 		_, err := client.Delete(t.Context(), "id")
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 	t.Run("error empty id provided, expected error", func(t *testing.T) {
 		httpClient := &http.Client{}
@@ -654,7 +654,7 @@ func TestDelete(t *testing.T) {
 		client := segments.NewClient(rest.NewClient(path, httpClient))
 
 		_, err := client.Delete(t.Context(), "")
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Contains(t, err.Error(), "id")
 	})
 	t.Run("ID doesn't exists on server returns error", func(t *testing.T) {
@@ -680,7 +680,7 @@ func TestDelete(t *testing.T) {
 		resp, err := client.Delete(t.Context(), "uid")
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
 		errors.As(err, &apiErr)
@@ -703,7 +703,7 @@ func TestDelete(t *testing.T) {
 
 		resp, err := client.Delete(t.Context(), "uid")
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, resp.StatusCode, http.StatusNoContent)
 	})
 }

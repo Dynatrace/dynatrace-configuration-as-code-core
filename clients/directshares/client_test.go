@@ -90,7 +90,7 @@ func TestList(t *testing.T) {
 		resp, err := client.List(t.Context())
 
 		assert.NotEmpty(t, resp)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Len(t, resp, 2, "for each call one listResponse should be present")
 		assert.Len(t, resp.All(), 2, "two direct share objects in total should be downloaded")
 	})
@@ -136,7 +136,7 @@ func TestList(t *testing.T) {
 
 		assert.Empty(t, resp)
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusInternalServerError, apiErr.StatusCode)
 	})
 
@@ -149,7 +149,7 @@ func TestList(t *testing.T) {
 		resp, err := client.List(t.Context())
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 
 	t.Run("errors if JSON unmarshaling fails", func(t *testing.T) {
@@ -171,7 +171,7 @@ func TestList(t *testing.T) {
 		resp, err := client.List(t.Context())
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.RuntimeError{})
+		require.ErrorAs(t, err, &api.RuntimeError{})
 	})
 }
 
@@ -204,7 +204,7 @@ func TestGet(t *testing.T) {
 
 		resp, err := client.Get(t.Context(), "direct-share-id-1")
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Equal(t, getResponse, string(resp.Data))
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
@@ -216,7 +216,7 @@ func TestGet(t *testing.T) {
 		actual, err := client.Get(t.Context(), "")
 
 		assert.Empty(t, actual)
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
 
 	})
 
@@ -245,7 +245,7 @@ func TestGet(t *testing.T) {
 		assert.Empty(t, resp)
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -259,7 +259,7 @@ func TestGet(t *testing.T) {
 		resp, err := client.Get(t.Context(), "some-id")
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 }
 
@@ -309,7 +309,7 @@ func TestGetRecipients(t *testing.T) {
 		resp, err := client.GetRecipients(t.Context(), "direct-share-id-1")
 
 		assert.NotEmpty(t, resp)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Len(t, resp, 2, "for each call one listResponse should be present")
 		assert.Len(t, resp.All(), 2, "two recipient objects in total should be downloaded")
 	})
@@ -320,7 +320,7 @@ func TestGetRecipients(t *testing.T) {
 		resp, err := client.GetRecipients(t.Context(), "")
 
 		assert.Empty(t, resp)
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
 	})
 
 	t.Run("errors if can't execute all calls successfully", func(t *testing.T) {
@@ -358,7 +358,7 @@ func TestGetRecipients(t *testing.T) {
 
 		assert.Empty(t, resp)
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusInternalServerError, apiErr.StatusCode)
 	})
 
@@ -387,7 +387,7 @@ func TestGetRecipients(t *testing.T) {
 		assert.Empty(t, resp)
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -401,7 +401,7 @@ func TestGetRecipients(t *testing.T) {
 		resp, err := client.GetRecipients(t.Context(), "some-id")
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 
 	t.Run("errors if JSON unmarshaling fails", func(t *testing.T) {
@@ -422,7 +422,7 @@ func TestGetRecipients(t *testing.T) {
 
 		resp, err := client.GetRecipients(t.Context(), "direct-share-id-1")
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.RuntimeError{})
+		require.ErrorAs(t, err, &api.RuntimeError{})
 	})
 }
 func TestAddRecipients(t *testing.T) {
@@ -446,7 +446,7 @@ func TestAddRecipients(t *testing.T) {
 
 		err := client.AddRecipients(t.Context(), "direct-share-id-1", []byte(given))
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("errors if called without ID parameter", func(t *testing.T) {
@@ -454,7 +454,7 @@ func TestAddRecipients(t *testing.T) {
 
 		err := client.AddRecipients(t.Context(), "", []byte(`{}`))
 
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
 	})
 
 	t.Run("errors if server returns an error", func(t *testing.T) {
@@ -480,7 +480,7 @@ func TestAddRecipients(t *testing.T) {
 		err := client.AddRecipients(t.Context(), "false_ID", []byte(`{}`))
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -493,7 +493,7 @@ func TestAddRecipients(t *testing.T) {
 
 		err := client.AddRecipients(t.Context(), "some-id", []byte(`{}`))
 
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 }
 
@@ -518,7 +518,7 @@ func TestRemoveRecipients(t *testing.T) {
 
 		err := client.RemoveRecipients(t.Context(), "direct-share-id-1", []byte(given))
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("errors if called without ID parameter", func(t *testing.T) {
@@ -526,7 +526,7 @@ func TestRemoveRecipients(t *testing.T) {
 
 		err := client.RemoveRecipients(t.Context(), "", []byte(`{}`))
 
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
 	})
 
 	t.Run("errors if server returns an error", func(t *testing.T) {
@@ -552,7 +552,7 @@ func TestRemoveRecipients(t *testing.T) {
 		err := client.RemoveRecipients(t.Context(), "false_ID", []byte(`{}`))
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusForbidden, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -565,7 +565,7 @@ func TestRemoveRecipients(t *testing.T) {
 
 		err := client.RemoveRecipients(t.Context(), "some-id", []byte(`{}`))
 
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 }
 
@@ -600,7 +600,7 @@ func TestCreate(t *testing.T) {
 		actual, err := client.Create(t.Context(), []byte(given))
 
 		assert.NotEmpty(t, actual)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, http.StatusCreated, actual.StatusCode)
 	})
 
@@ -628,7 +628,7 @@ func TestCreate(t *testing.T) {
 
 		assert.Empty(t, actual)
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -641,7 +641,7 @@ func TestCreate(t *testing.T) {
 
 		actual, err := client.Create(t.Context(), []byte(given))
 		assert.Empty(t, actual)
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 }
 
@@ -662,7 +662,7 @@ func TestDelete(t *testing.T) {
 
 		err := client.Delete(t.Context(), "direct-share-id-1")
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("errors when called without ID parameter", func(t *testing.T) {
@@ -670,7 +670,7 @@ func TestDelete(t *testing.T) {
 
 		err := client.Delete(t.Context(), "")
 
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
 	})
 
 	t.Run("errors if direct share with ID doesn't exist on server", func(t *testing.T) {
@@ -696,7 +696,7 @@ func TestDelete(t *testing.T) {
 		err := client.Delete(t.Context(), "false_ID")
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, get404Response, string(apiErr.Body))
 	})
@@ -708,6 +708,6 @@ func TestDelete(t *testing.T) {
 		client := directshares.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
 
 		err := client.Delete(t.Context(), "some-id")
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 }

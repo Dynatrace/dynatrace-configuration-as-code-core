@@ -36,7 +36,7 @@ func TestResponse_DecodeJSON(t *testing.T) {
 
 		obj, err := api.DecodeJSON[objType](response)
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, "value", obj["key"])
 	})
 
@@ -48,7 +48,7 @@ func TestResponse_DecodeJSON(t *testing.T) {
 
 		_, err := api.DecodeJSON[objType](response)
 
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Equal(t, "failed to unmarshal JSON: invalid character 'i' looking for beginning of value", err.Error())
 	})
 }
@@ -62,7 +62,7 @@ func TestListResponse_DecodeJSON(t *testing.T) {
 
 		obj, err := api.DecodeJSON[objType](response.Response)
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Len(t, obj["results"], 2)
 		assert.Equal(t, "one", obj["results"][0]["key"])
 		assert.Equal(t, "two", obj["results"][1]["key"])
@@ -77,7 +77,7 @@ func TestListResponse_DecodeJSON(t *testing.T) {
 
 		_, err := api.DecodeJSON[objType](response.Response)
 
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Equal(t, "failed to unmarshal JSON: invalid character 'i' looking for beginning of value", err.Error())
 	})
 }
@@ -96,7 +96,7 @@ func TestDecodeJSONObjects(t *testing.T) {
 
 	res, err := api.DecodeJSONObjects[val](response)
 
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Len(t, res, 3)
 	assert.Equal(t, "one", res[0].Key)
 	assert.Equal(t, "two", res[1].Key)
@@ -134,7 +134,7 @@ func TestDecodePaginatedJSONObjects(t *testing.T) {
 
 	res, err := api.DecodePaginatedJSONObjects[val](response)
 
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Len(t, res, 6)
 	assert.Equal(t, "one", res[0].Key)
 	assert.Equal(t, "two", res[1].Key)
@@ -173,9 +173,9 @@ func TestNewResponseFromHTTPResponse(t *testing.T) {
 
 		assert.Empty(t, actual)
 
-		assert.Error(t, err)
+		require.Error(t, err)
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusInternalServerError, apiErr.StatusCode)
 		assert.Equal(t, "http message content", string(apiErr.Body))
 	})
@@ -197,7 +197,7 @@ func TestNewResponseFromHTTPResponse(t *testing.T) {
 		actual, err := api.NewResponseFromHTTPResponse(&given)
 
 		assert.Empty(t, actual)
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("closer is always called", func(t *testing.T) {

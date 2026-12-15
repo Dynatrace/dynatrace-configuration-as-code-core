@@ -105,7 +105,7 @@ func TestListMonitors(t *testing.T) {
 		resp, err := client.ListMonitors(t.Context(), synthetic.ListMonitorsOptions{})
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, new(api.RuntimeError))
+		require.ErrorAs(t, err, new(api.RuntimeError))
 	})
 
 	t.Run("non-array monitors field is an error", func(t *testing.T) {
@@ -123,7 +123,7 @@ func TestListMonitors(t *testing.T) {
 		resp, err := client.ListMonitors(t.Context(), synthetic.ListMonitorsOptions{})
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, new(api.RuntimeError))
+		require.ErrorAs(t, err, new(api.RuntimeError))
 	})
 
 	t.Run("non-2xx returns APIError", func(t *testing.T) {
@@ -209,7 +209,7 @@ func TestGetMonitor(t *testing.T) {
 
 		resp, err := client.GetMonitor(t.Context(), "")
 
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "synthetic monitors", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "synthetic monitors", Field: "id", Reason: "is empty"})
 		assert.Empty(t, resp)
 	})
 
@@ -337,7 +337,7 @@ func TestUpdateMonitor(t *testing.T) {
 
 		resp, err := client.UpdateMonitor(t.Context(), "", []byte(body))
 
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "synthetic monitors", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "synthetic monitors", Field: "id", Reason: "is empty"})
 		assert.Empty(t, resp)
 	})
 
@@ -398,7 +398,7 @@ func TestDeleteMonitor(t *testing.T) {
 		client := synthetic.NewClient(&rest.Client{})
 
 		err := client.DeleteMonitor(t.Context(), "")
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "synthetic monitors", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "synthetic monitors", Field: "id", Reason: "is empty"})
 	})
 
 	t.Run("non-2xx returns APIError", func(t *testing.T) {

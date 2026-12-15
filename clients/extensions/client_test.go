@@ -77,7 +77,7 @@ func TestListExtensions(t *testing.T) {
 
 		resp, err := client.ListExtensions(t.Context())
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Len(t, resp, 2, "for each call one listResponse should be present")
 		assert.Len(t, resp.All(), 2, "two extension objects in total should be downloaded")
@@ -113,7 +113,7 @@ func TestListExtensions(t *testing.T) {
 
 		assert.Empty(t, resp)
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusInternalServerError, apiErr.StatusCode)
 	})
 
@@ -126,7 +126,7 @@ func TestListExtensions(t *testing.T) {
 		resp, err := client.ListExtensions(t.Context())
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 
 	t.Run("errors if JSON unmarshalling fails", func(t *testing.T) {
@@ -145,7 +145,7 @@ func TestListExtensions(t *testing.T) {
 		resp, err := client.ListExtensions(t.Context())
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.RuntimeError{})
+		require.ErrorAs(t, err, &api.RuntimeError{})
 	})
 }
 
@@ -192,7 +192,7 @@ func TestListExtensionVersions(t *testing.T) {
 
 		resp, err := client.ListExtensionVersions(t.Context(), "com.dynatrace.extension.foo")
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Len(t, resp, 2, "for each call one listResponse should be present")
 		assert.Len(t, resp.All(), 2, "two version objects in total should be downloaded")
@@ -204,7 +204,7 @@ func TestListExtensionVersions(t *testing.T) {
 		resp, err := client.ListExtensionVersions(t.Context(), "")
 
 		assert.Empty(t, resp)
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
 	})
 
 	t.Run("errors if can't execute all calls successfully", func(t *testing.T) {
@@ -238,7 +238,7 @@ func TestListExtensionVersions(t *testing.T) {
 
 		assert.Empty(t, resp)
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusInternalServerError, apiErr.StatusCode)
 	})
 
@@ -251,7 +251,7 @@ func TestListExtensionVersions(t *testing.T) {
 		resp, err := client.ListExtensionVersions(t.Context(), "com.dynatrace.extension.foo")
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 
 	t.Run("errors if JSON unmarshalling fails", func(t *testing.T) {
@@ -270,7 +270,7 @@ func TestListExtensionVersions(t *testing.T) {
 		resp, err := client.ListExtensionVersions(t.Context(), "com.dynatrace.extension.foo")
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.RuntimeError{})
+		require.ErrorAs(t, err, &api.RuntimeError{})
 	})
 }
 
@@ -315,7 +315,7 @@ func TestListMonitoringConfigurations(t *testing.T) {
 
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "com.dynatrace.extension.foo", "")
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Len(t, resp, 2, "for each call one listResponse should be present")
 		assert.Len(t, resp.All(), 2, "two monitoring configuration objects in total should be downloaded")
@@ -346,7 +346,7 @@ func TestListMonitoringConfigurations(t *testing.T) {
 
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "com.dynatrace.extension.foo", filter)
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 	})
 
@@ -374,7 +374,7 @@ func TestListMonitoringConfigurations(t *testing.T) {
 
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "com.dynatrace.extension.foo", "")
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 	})
 
@@ -384,7 +384,7 @@ func TestListMonitoringConfigurations(t *testing.T) {
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "", "")
 
 		assert.Empty(t, resp)
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
 	})
 
 	t.Run("errors if can't execute all calls successfully", func(t *testing.T) {
@@ -417,7 +417,7 @@ func TestListMonitoringConfigurations(t *testing.T) {
 
 		assert.Empty(t, resp)
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusInternalServerError, apiErr.StatusCode)
 	})
 
@@ -430,7 +430,7 @@ func TestListMonitoringConfigurations(t *testing.T) {
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "com.dynatrace.extension.foo", "")
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 
 	t.Run("errors if JSON unmarshalling fails", func(t *testing.T) {
@@ -449,7 +449,7 @@ func TestListMonitoringConfigurations(t *testing.T) {
 		resp, err := client.ListMonitoringConfigurations(t.Context(), "com.dynatrace.extension.foo", "")
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.RuntimeError{})
+		require.ErrorAs(t, err, &api.RuntimeError{})
 	})
 }
 
@@ -472,7 +472,7 @@ func TestGetEnvironmentConfiguration(t *testing.T) {
 
 		resp, err := client.GetEnvironmentConfiguration(t.Context(), "com.dynatrace.extension.foo")
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Equal(t, getResponse, string(resp.Data))
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
@@ -484,7 +484,7 @@ func TestGetEnvironmentConfiguration(t *testing.T) {
 		resp, err := client.GetEnvironmentConfiguration(t.Context(), "")
 
 		assert.Empty(t, resp)
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
 	})
 
 	t.Run("errors if extension doesn't exist on server", func(t *testing.T) {
@@ -511,7 +511,7 @@ func TestGetEnvironmentConfiguration(t *testing.T) {
 
 		assert.Empty(t, resp)
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -525,7 +525,7 @@ func TestGetEnvironmentConfiguration(t *testing.T) {
 		resp, err := client.GetEnvironmentConfiguration(t.Context(), "com.dynatrace.extension.foo")
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 }
 
@@ -548,7 +548,7 @@ func TestGetMonitoringConfiguration(t *testing.T) {
 
 		resp, err := client.GetMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1")
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Equal(t, getResponse, string(resp.Data))
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
@@ -560,7 +560,7 @@ func TestGetMonitoringConfiguration(t *testing.T) {
 		resp, err := client.GetMonitoringConfiguration(t.Context(), "", "config-id-1")
 
 		assert.Empty(t, resp)
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
 	})
 
 	t.Run("errors if called without configuration ID", func(t *testing.T) {
@@ -569,7 +569,7 @@ func TestGetMonitoringConfiguration(t *testing.T) {
 		resp, err := client.GetMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "")
 
 		assert.Empty(t, resp)
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "monitoring-configurations", Field: "configuration-id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "monitoring-configurations", Field: "configuration-id", Reason: "is empty"})
 	})
 
 	t.Run("errors if monitoring configuration with ID doesn't exist on server", func(t *testing.T) {
@@ -596,7 +596,7 @@ func TestGetMonitoringConfiguration(t *testing.T) {
 
 		assert.Empty(t, resp)
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -610,7 +610,7 @@ func TestGetMonitoringConfiguration(t *testing.T) {
 		resp, err := client.GetMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1")
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 }
 
@@ -635,7 +635,7 @@ func TestCreateMonitoringConfiguration(t *testing.T) {
 
 		resp, err := client.CreateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", []byte(given))
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Equal(t, http.StatusCreated, resp.StatusCode)
 	})
@@ -646,7 +646,7 @@ func TestCreateMonitoringConfiguration(t *testing.T) {
 		resp, err := client.CreateMonitoringConfiguration(t.Context(), "", []byte(given))
 
 		assert.Empty(t, resp)
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
 	})
 
 	t.Run("errors if server returns an error", func(t *testing.T) {
@@ -673,7 +673,7 @@ func TestCreateMonitoringConfiguration(t *testing.T) {
 
 		assert.Empty(t, resp)
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -687,7 +687,7 @@ func TestCreateMonitoringConfiguration(t *testing.T) {
 		resp, err := client.CreateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", []byte(given))
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 }
 
@@ -712,7 +712,7 @@ func TestUpdateMonitoringConfiguration(t *testing.T) {
 
 		resp, err := client.UpdateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1", []byte(given))
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
 	})
@@ -723,7 +723,7 @@ func TestUpdateMonitoringConfiguration(t *testing.T) {
 		resp, err := client.UpdateMonitoringConfiguration(t.Context(), "", "config-id-1", []byte(given))
 
 		assert.Empty(t, resp)
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
 	})
 
 	t.Run("errors if called without configuration ID", func(t *testing.T) {
@@ -732,7 +732,7 @@ func TestUpdateMonitoringConfiguration(t *testing.T) {
 		resp, err := client.UpdateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "", []byte(given))
 
 		assert.Empty(t, resp)
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "monitoring-configurations", Field: "configuration-id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "monitoring-configurations", Field: "configuration-id", Reason: "is empty"})
 	})
 
 	t.Run("errors if server returns an error", func(t *testing.T) {
@@ -759,7 +759,7 @@ func TestUpdateMonitoringConfiguration(t *testing.T) {
 
 		assert.Empty(t, resp)
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -773,7 +773,7 @@ func TestUpdateMonitoringConfiguration(t *testing.T) {
 		resp, err := client.UpdateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1", []byte(given))
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 }
 
@@ -794,7 +794,7 @@ func TestDeleteMonitoringConfiguration(t *testing.T) {
 
 		err := client.DeleteMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1")
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("errors if called without extension name", func(t *testing.T) {
@@ -802,7 +802,7 @@ func TestDeleteMonitoringConfiguration(t *testing.T) {
 
 		err := client.DeleteMonitoringConfiguration(t.Context(), "", "config-id-1")
 
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
 	})
 
 	t.Run("errors if called without configuration ID", func(t *testing.T) {
@@ -810,7 +810,7 @@ func TestDeleteMonitoringConfiguration(t *testing.T) {
 
 		err := client.DeleteMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "")
 
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "monitoring-configurations", Field: "configuration-id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "monitoring-configurations", Field: "configuration-id", Reason: "is empty"})
 	})
 
 	t.Run("errors if monitoring configuration with ID doesn't exist on server", func(t *testing.T) {
@@ -836,7 +836,7 @@ func TestDeleteMonitoringConfiguration(t *testing.T) {
 		err := client.DeleteMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "false_ID")
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -849,6 +849,6 @@ func TestDeleteMonitoringConfiguration(t *testing.T) {
 
 		err := client.DeleteMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "config-id-1")
 
-		assert.ErrorAs(t, err, &api.ClientError{})
+		require.ErrorAs(t, err, &api.ClientError{})
 	})
 }

@@ -133,5 +133,5 @@ func (failingWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
 
 func TestWriteDocument_WriteError(t *testing.T) {
 	_, _, err := writeDocument(failingWriter{}, Metadata{Type: Dashboard, Name: "n"}, nil)
-	assert.Error(t, err)
+	require.Error(t, err)
 }
