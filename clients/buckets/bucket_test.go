@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api/rest"
@@ -92,7 +93,7 @@ func TestGet(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
 
 		resp, err := client.Get(t.Context(), "bucket name")
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, resp.Data, []byte(activeBucketResponse))
 	})
 
@@ -117,7 +118,7 @@ func TestGet(t *testing.T) {
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusNotFound, apiError.StatusCode)
 	})
 }
@@ -167,7 +168,7 @@ func TestList(t *testing.T) {
 
 		resp, err := client.List(t.Context())
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, resp[0].Data, []byte(payload))
 		assert.ElementsMatch(t, resp.All(), [][]byte{[]byte(bucket1), []byte(bucket2)})
 	})
@@ -191,7 +192,7 @@ func TestList(t *testing.T) {
 
 		resp, err := client.List(t.Context())
 
-		assert.NoError(t, err, "expected err to be nil")
+		require.NoError(t, err, "expected err to be nil")
 		assert.Equal(t, resp[0].Data, []byte(payload))
 		assert.Empty(t, resp.All())
 	})
@@ -215,7 +216,7 @@ func TestList(t *testing.T) {
 		resp, err := client.List(t.Context())
 		assert.Len(t, resp, 0)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusNotFound, apiError.StatusCode)
 
 	})
@@ -230,7 +231,7 @@ func TestList(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(server.URL(), faultyClient))
 
 		resp, err := client.List(t.Context())
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Empty(t, resp)
 	})
 
@@ -252,7 +253,7 @@ func TestList(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
 
 		resp, err := client.List(t.Context())
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Empty(t, resp)
 	})
 
@@ -266,7 +267,7 @@ func TestDelete(t *testing.T) {
 
 		client := buckets.NewClient(rest.NewClient(url, server.Client()))
 		_, err := client.Delete(t.Context(), "")
-		assert.ErrorIs(t, err, buckets.ErrBucketEmpty)
+		require.ErrorIs(t, err, buckets.ErrBucketEmpty)
 	})
 
 	t.Run("delete bucket - OK", func(t *testing.T) {
@@ -302,7 +303,7 @@ func TestDelete(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
 
 		resp, err := client.Delete(t.Context(), "bucket name")
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, http.StatusAccepted, resp.StatusCode)
 		assert.Equal(t, deletingBucketResponse, string(resp.Data))
 	})
@@ -328,7 +329,7 @@ func TestDelete(t *testing.T) {
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusNotFound, apiError.StatusCode)
 	})
 
@@ -349,7 +350,7 @@ func TestDelete(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
 
 		resp, err := client.Delete(t.Context(), "bucket name")
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Zero(t, resp)
 	})
 }
@@ -383,7 +384,7 @@ func TestCreate(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
 
 		resp, err := client.Create(t.Context(), "bucket name", []byte(someBucketData))
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, http.StatusCreated, resp.StatusCode)
 		assert.Equal(t, creatingBucketResponse, string(resp.Data))
 	})
@@ -400,7 +401,7 @@ func TestCreate(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(server.URL(), server.FaultyClient()))
 
 		resp, err := client.Create(t.Context(), "bucket name", []byte(someBucketData))
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Zero(t, resp)
 	})
 
@@ -415,7 +416,7 @@ func TestCreate(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
 
 		resp, err := client.Create(t.Context(), "bucket name", []byte("-)§/$/(="))
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Zero(t, resp)
 	})
 }
@@ -453,7 +454,7 @@ func TestUpdate(t *testing.T) {
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusForbidden, apiError.StatusCode)
 	})
 
@@ -505,11 +506,11 @@ func TestUpdate(t *testing.T) {
 		data := []byte("{}")
 
 		resp, err := client.Update(t.Context(), "bucket name", data)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		m := map[string]any{}
 		err = json.Unmarshal(resp.Data, &m)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		assert.Equal(t, "bucket name", m["bucketName"])
 	})
@@ -543,7 +544,7 @@ func TestUpdate(t *testing.T) {
 	}`)
 
 		resp, err := client.Update(t.Context(), "bucket name", data)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
 	})
 
@@ -584,7 +585,7 @@ func TestUpdate(t *testing.T) {
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusConflict, apiError.StatusCode)
 	})
 
@@ -610,7 +611,7 @@ func TestUpdate(t *testing.T) {
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusForbidden, apiError.StatusCode)
 	})
 }
@@ -660,9 +661,9 @@ func TestDecodingBucketResponses(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
 
 		resp, err := client.List(t.Context())
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		b, err := api.DecodeJSON[bucket](resp[0].Response)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		assert.Equal(t, "bucket name", b.Name)
 		assert.Equal(t, "metrics", b.Table)
@@ -694,10 +695,10 @@ func TestDecodingBucketResponses(t *testing.T) {
 		client := buckets.NewClient(rest.NewClient(server.URL(), server.Client()))
 
 		resp, err := client.List(t.Context())
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		list, err := api.DecodeJSONObjects[bucket](resp[0])
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Len(t, list, 2)
 		assert.Equal(t, bucket{
 			Name:          "bucket name",

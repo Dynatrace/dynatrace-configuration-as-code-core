@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/clients/buckets"
@@ -43,7 +44,7 @@ func TestAwaitBucketStable_Exists(t *testing.T) {
 		}, nil
 	}}
 	exists, err := buckets.AwaitActiveOrNotFound(t.Context(), client, "my-bucket", time.Minute, time.Duration(0))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.True(t, exists)
 }
 
@@ -63,7 +64,7 @@ func TestAwaitBucketStable_ExistsAfterRetry(t *testing.T) {
 		}, nil
 	}}
 	exists, err := buckets.AwaitActiveOrNotFound(t.Context(), client, "my-bucket", time.Minute, time.Duration(0))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.True(t, exists)
 	assert.Equal(t, apiCalls, 4)
 }
@@ -97,7 +98,7 @@ func TestAwaitBucketStable_ReturnsOnNotFound(t *testing.T) {
 		return api.Response{}, api.APIError{StatusCode: http.StatusNotFound}
 	}}
 	exists, err := buckets.AwaitActiveOrNotFound(t.Context(), client, "my-bucket", time.Minute, time.Duration(0))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.False(t, exists)
 }
 
@@ -107,7 +108,7 @@ func TestAwaitBucketStable_ErrorsOnCustomError(t *testing.T) {
 		return api.Response{}, customErr
 	}}
 	exists, err := buckets.AwaitActiveOrNotFound(t.Context(), client, "my-bucket", time.Minute, time.Duration(0))
-	assert.ErrorIs(t, err, customErr)
+	require.ErrorIs(t, err, customErr)
 	assert.False(t, exists)
 }
 
@@ -119,6 +120,6 @@ func TestAwaitBucketStable_ErrorsInvalidResponseData(t *testing.T) {
 	}}
 	exists, err := buckets.AwaitActiveOrNotFound(t.Context(), client, "my-bucket", time.Minute, time.Duration(0))
 	wantErr := &json.SyntaxError{}
-	assert.ErrorAs(t, err, &wantErr)
+	require.ErrorAs(t, err, &wantErr)
 	assert.False(t, exists)
 }

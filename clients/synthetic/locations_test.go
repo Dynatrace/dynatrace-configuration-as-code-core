@@ -176,7 +176,7 @@ func TestGetLocation(t *testing.T) {
 
 		resp, err := client.GetLocation(t.Context(), "")
 
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "synthetic locations", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "synthetic locations", Field: "id", Reason: "is empty"})
 		assert.Empty(t, resp)
 	})
 
@@ -304,7 +304,7 @@ func TestUpdateLocation(t *testing.T) {
 
 		resp, err := client.UpdateLocation(t.Context(), "", []byte(body))
 
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "synthetic locations", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "synthetic locations", Field: "id", Reason: "is empty"})
 		assert.Empty(t, resp)
 	})
 
@@ -366,7 +366,7 @@ func TestDeleteLocation(t *testing.T) {
 
 		err := client.DeleteLocation(t.Context(), "")
 
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "synthetic locations", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "synthetic locations", Field: "id", Reason: "is empty"})
 	})
 
 	t.Run("non-2xx returns APIError", func(t *testing.T) {

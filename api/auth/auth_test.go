@@ -23,6 +23,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
 
@@ -53,7 +54,7 @@ func TestNewOAuthBasedClient_TokenSetCorrectly(t *testing.T) {
 
 	// Make a request to the mock API server
 	resp, err := client.Get(apiServer.URL)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	defer resp.Body.Close()
 }
 
@@ -69,7 +70,7 @@ func TestNewPlatformTokenClient(t *testing.T) {
 
 	// Make a request to the mock API server
 	resp, err := client.Get(apiServer.URL)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	defer resp.Body.Close()
 }
 
@@ -85,7 +86,7 @@ func TestNewTokenSourceClient(t *testing.T) {
 
 	// Make a request to the mock API server
 	resp, err := client.Get(apiServer.URL)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	defer resp.Body.Close()
 }
 
@@ -112,7 +113,7 @@ func TestNewTokenSourceClient_UsesTransportOfContextClient(t *testing.T) {
 	client := NewTokenSourceClient(ctx, oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "token-from-source"}))
 
 	resp, err := client.Get(apiServer.URL)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	defer resp.Body.Close()
 
 	assert.Equal(t, 1, transport.calls)
@@ -130,6 +131,6 @@ func TestNewTokenBasedClient(t *testing.T) {
 
 	// Make a request to the mock API server
 	resp, err := client.Get(apiServer.URL)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	defer resp.Body.Close()
 }

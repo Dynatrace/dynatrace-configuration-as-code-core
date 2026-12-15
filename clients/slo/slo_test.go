@@ -104,7 +104,7 @@ func TestList(t *testing.T) {
 		resp, err := client.List(t.Context())
 
 		assert.NotEmpty(t, resp)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Len(t, resp, 2, "for each call one listResponse should be present")
 		assert.Len(t, resp.All(), 2, "two SLO object it total should be downloaded")
 	})
@@ -153,8 +153,8 @@ func TestList(t *testing.T) {
 
 		resp, err := client.List(t.Context())
 
-		assert.Error(t, err)
-		assert.ErrorAs(t, err, new(api.APIError))
+		require.Error(t, err)
+		require.ErrorAs(t, err, new(api.APIError))
 		assert.Empty(t, resp)
 	})
 }
@@ -165,7 +165,7 @@ func TestGet(t *testing.T) {
 
 		actual, err := client.Get(t.Context(), "")
 
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Empty(t, actual)
 	})
 
@@ -205,7 +205,7 @@ func TestGet(t *testing.T) {
 
 		resp, err := client.Get(t.Context(), "uid")
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Equal(t, getResponse, string(resp.Data))
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
@@ -231,10 +231,10 @@ func TestGet(t *testing.T) {
 		resp, err := client.Get(t.Context(), "uid")
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -273,7 +273,7 @@ func TestCreate(t *testing.T) {
 
 	actual, err := client.Create(t.Context(), json.RawMessage(given))
 
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotEmpty(t, actual)
 	assert.Equal(t, http.StatusCreated, actual.StatusCode)
 }
@@ -284,7 +284,7 @@ func TestUpdate(t *testing.T) {
 
 		actual, err := client.Update(t.Context(), "", nil)
 
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Empty(t, actual)
 	})
 
@@ -347,7 +347,7 @@ func TestUpdate(t *testing.T) {
 		resp, err := client.Update(t.Context(), "slo-id-1", json.RawMessage(payload))
 
 		assert.NotEmpty(t, resp)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("update for non existing SLO fails with error", func(t *testing.T) {
@@ -370,10 +370,10 @@ func TestUpdate(t *testing.T) {
 		resp, err := client.Update(t.Context(), "uid", nil)
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, get404Response, string(apiErr.Body))
 	})
@@ -385,7 +385,7 @@ func TestDelete(t *testing.T) {
 
 		actual, err := client.Delete(t.Context(), "")
 
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Empty(t, actual)
 	})
 
@@ -430,7 +430,7 @@ func TestDelete(t *testing.T) {
 
 		actual, err := client.Delete(t.Context(), "slo-id-1")
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, actual.StatusCode, http.StatusNoContent)
 	})
 
@@ -454,7 +454,7 @@ func TestDelete(t *testing.T) {
 		actual, err := client.Delete(t.Context(), "uid")
 
 		assert.Empty(t, actual)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
 		errors.As(err, &apiErr)

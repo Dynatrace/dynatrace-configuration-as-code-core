@@ -27,6 +27,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api/rest"
@@ -46,7 +47,7 @@ func TestAutomationClient_Get(t *testing.T) {
 
 		resp, err := client.Get(t.Context(), automation.Workflows, "")
 		assert.Zero(t, resp)
-		assert.NotNil(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("GET - OK", func(t *testing.T) {
@@ -73,7 +74,7 @@ func TestAutomationClient_Get(t *testing.T) {
 		resp, err := client.Get(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
 		assert.NotNil(t, resp)
 		assert.Equal(t, payload, string(resp.Data))
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("GET - Invalid ID does not retry", func(t *testing.T) {
@@ -96,7 +97,7 @@ func TestAutomationClient_Get(t *testing.T) {
 
 		resp, err := client.Get(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
 		assert.Zero(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("GET - Unable to make HTTP call", func(t *testing.T) {
@@ -109,7 +110,7 @@ func TestAutomationClient_Get(t *testing.T) {
 
 		resp, err := client.Get(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
 		assert.Zero(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("GET - OK - BusinessCalendars uses default path without export", func(t *testing.T) {
@@ -137,7 +138,7 @@ func TestAutomationClient_Get(t *testing.T) {
 		resp, err := client.Get(t.Context(), automation.BusinessCalendars, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
 		assert.NotNil(t, resp)
 		assert.Equal(t, payload, string(resp.Data))
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("GET - API Call returned with != 2xx", func(t *testing.T) {
@@ -163,7 +164,7 @@ func TestAutomationClient_Get(t *testing.T) {
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusBadRequest, apiError.StatusCode)
 	})
 }
@@ -191,7 +192,7 @@ func TestAutomationClient_Create(t *testing.T) {
 		resp, err := client.Create(t.Context(), automation.Workflows, []byte(payload))
 		assert.NotNil(t, resp)
 		assert.Equal(t, payload, string(resp.Data))
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("Create - HTTP PUT returns non 2xx", func(t *testing.T) {
@@ -215,7 +216,7 @@ func TestAutomationClient_Create(t *testing.T) {
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusInternalServerError, apiError.StatusCode)
 	})
 
@@ -239,7 +240,7 @@ func TestAutomationClient_Create(t *testing.T) {
 
 		resp, err := client.Create(t.Context(), automation.Workflows, []byte(payload))
 		assert.Zero(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 }
 
@@ -255,7 +256,7 @@ func TestAutomationClient_Update(t *testing.T) {
 
 		resp, err := client.Update(t.Context(), automation.Workflows, "", []byte(payload))
 		assert.Zero(t, resp)
-		assert.NotNil(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("Update  - try with adminAccess -if fails try without - OK", func(t *testing.T) {
@@ -296,7 +297,7 @@ func TestAutomationClient_Update(t *testing.T) {
 		resp, err := client.Update(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45", []byte(payload))
 		assert.NotNil(t, resp)
 		assert.Equal(t, payload, string(resp.Data))
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("Update - HTTP PUT returns non 2xx", func(t *testing.T) {
@@ -321,7 +322,7 @@ func TestAutomationClient_Update(t *testing.T) {
 
 		assert.Zero(t, resp)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusInternalServerError, apiError.StatusCode)
 	})
 
@@ -346,7 +347,7 @@ func TestAutomationClient_Update(t *testing.T) {
 		resp, err := client.Update(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45", []byte(payload))
 
 		assert.Zero(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("Update - Fails if payload is invalid", func(t *testing.T) {
@@ -370,7 +371,7 @@ func TestAutomationClient_Delete(t *testing.T) {
 
 		resp, err := client.Delete(t.Context(), automation.Workflows, "")
 		assert.Zero(t, resp)
-		assert.NotNil(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("Delete - HTTP Call fails", func(t *testing.T) {
@@ -382,7 +383,7 @@ func TestAutomationClient_Delete(t *testing.T) {
 
 		resp, err := client.Delete(t.Context(), automation.Workflows, "")
 		assert.Zero(t, resp)
-		assert.NotNil(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("Delete - adminAccess query parameter set", func(t *testing.T) {
@@ -462,7 +463,7 @@ func TestAutomationClient_Delete(t *testing.T) {
 		resp, err := client.Delete(t.Context(), automation.Workflows, "91cc8988-2223-404a-a3f5-5f1a839ecd45")
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
 		assert.Equal(t, 2, server.Calls())
-		assert.Nil(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("Delete - adminAccess forbidden - DELETE API Call returned with != 2xx", func(t *testing.T) {
@@ -495,7 +496,7 @@ func TestAutomationClient_Delete(t *testing.T) {
 		assert.Equal(t, 2, server.Calls())
 		assert.Zero(t, resp)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusInternalServerError, apiError.StatusCode)
 	})
 
@@ -521,7 +522,7 @@ func TestAutomationClient_Delete(t *testing.T) {
 		assert.Equal(t, 1, server.Calls())
 		assert.Zero(t, resp)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusNotFound, apiError.StatusCode)
 	})
 }
@@ -576,7 +577,7 @@ func TestAutomationClient_List(t *testing.T) {
 		assert.Len(t, resp, 2)
 		assert.Len(t, resp[0].Objects, 2)
 		assert.Len(t, resp[1].Objects, 1)
-		assert.Nil(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("List - Paginated - With Admin Permissions Missing", func(t *testing.T) {
@@ -628,7 +629,7 @@ func TestAutomationClient_List(t *testing.T) {
 		assert.Len(t, resp, 2)
 		assert.Len(t, resp[0].Objects, 1)
 		assert.Len(t, resp[1].Objects, 1)
-		assert.Nil(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("List - Paginated - Getting one page fails", func(t *testing.T) {
@@ -666,7 +667,7 @@ func TestAutomationClient_List(t *testing.T) {
 		resp, err := client.List(t.Context(), automation.Workflows)
 		assert.Len(t, resp, 0)
 		var apiError api.APIError
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusInternalServerError, apiError.StatusCode)
 	})
 
@@ -690,7 +691,7 @@ func TestAutomationClient_List(t *testing.T) {
 		resp, err := client.List(t.Context(), automation.Workflows)
 		var apiError api.APIError
 		assert.Len(t, resp, 0)
-		assert.ErrorAs(t, err, &apiError)
+		require.ErrorAs(t, err, &apiError)
 		assert.Equal(t, http.StatusBadRequest, apiError.StatusCode)
 	})
 
@@ -703,7 +704,7 @@ func TestAutomationClient_List(t *testing.T) {
 
 		resp, err := client.List(t.Context(), automation.Workflows)
 		assert.Equal(t, api.PagedListResponse{}, resp)
-		assert.NotNil(t, err)
+		require.Error(t, err)
 	})
 }
 
@@ -713,7 +714,7 @@ func TestAutomationClient_List_PaginationLogic(t *testing.T) {
 	workflows := make([][]byte, 100)
 	for i := range 100 {
 		u, err := uuid.NewRandom()
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		workflows[i] = fmt.Appendf(nil, `{"id": "%s","title": "Workflow%d"}`, u, i)
 	}
 
@@ -747,12 +748,12 @@ func TestAutomationClient_List_PaginationLogic(t *testing.T) {
 	defer server.Close()
 
 	u, err := url.Parse(server.URL)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	client := automation.NewClient(rest.NewClient(u, server.Client()))
 
 	resp, err := client.List(t.Context(), automation.Workflows)
-	assert.Nil(t, err)
+	require.NoError(t, err)
 
 	assert.Len(t, resp, 7) // expect 7 pages - 6x full size 15, 1x size 10
 	for i := range 6 {

@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api/rest"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/clients/accounts"
@@ -47,6 +48,6 @@ func TestNewClient(t *testing.T) {
 
 	data, resp, err := client.EnvironmentManagementAPI.GetConfig(t.Context(), "account-uuid", "env-uuid").Execute()
 	assert.NotNil(t, resp)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, &accountmanagement.IpConfigDto{Enabled: true, AllowWebhookOverride: true, AdditionalProperties: map[string]any{}}, data)
 }

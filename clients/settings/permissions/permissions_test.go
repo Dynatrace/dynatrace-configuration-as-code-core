@@ -41,11 +41,11 @@ func TestClient_GetAllAccessors(t *testing.T) {
 		client := permissions.NewClient(&rest.Client{})
 
 		actual, err := client.GetAllAccessors(t.Context(), "", true)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errPermissions)
-		assert.ErrorAs(t, err, &permissions.ErrorMissingObjectID)
+		require.ErrorAs(t, err, &errPermissions)
+		require.ErrorAs(t, err, &permissions.ErrorMissingObjectID)
 		assert.Equal(t, permissions.GET, errPermissions.Operation)
 		assert.Empty(t, actual)
 	})
@@ -99,7 +99,7 @@ func TestClient_GetAllAccessors(t *testing.T) {
 
 		resp, err := client.GetAllAccessors(t.Context(), "my-object-id", true)
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Equal(t, getResponse, string(resp.Data))
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
@@ -117,7 +117,7 @@ func TestClient_GetAllAccessors(t *testing.T) {
 
 		_, err := client.GetAllAccessors(t.Context(), "my-object-id", false)
 
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("If settings object with ID doesn't exists on server returns error", func(t *testing.T) {
@@ -142,10 +142,10 @@ func TestClient_GetAllAccessors(t *testing.T) {
 		resp, err := client.GetAllAccessors(t.Context(), "some-object-id", true)
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -158,10 +158,10 @@ func TestClient_GetAllAccessors(t *testing.T) {
 		server.Close()
 		resp, err := client.GetAllAccessors(t.Context(), "some-object-id", true)
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.Equal(t, permissions.GET, errorPermissions.Operation)
 	})
 }
@@ -172,10 +172,10 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 
 		actual, err := client.GetAllUsersAccessor(t.Context(), "", true)
 		assert.Empty(t, actual)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
 		assert.Equal(t, permissions.GET, errorPermissions.Operation)
 	})
@@ -198,7 +198,7 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 
 		resp, err := client.GetAllUsersAccessor(t.Context(), "my-object-id", true)
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Equal(t, getResponse, string(resp.Data))
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
@@ -216,7 +216,7 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 
 		_, err := client.GetAllUsersAccessor(t.Context(), "my-object-id", false)
 
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("If settings object with ID doesn't exists on server returns error", func(t *testing.T) {
@@ -241,10 +241,10 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 		resp, err := client.GetAllUsersAccessor(t.Context(), "some-object-id", true)
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -257,10 +257,10 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 		server.Close()
 		resp, err := client.GetAllUsersAccessor(t.Context(), "some-object-id", true)
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.Equal(t, permissions.GET, errorPermissions.Operation)
 	})
 }
@@ -271,10 +271,10 @@ func TestClient_GetAccessor(t *testing.T) {
 
 		resp, err := client.GetAccessor(t.Context(), "", "user", "user-id", true)
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
 		assert.Equal(t, permissions.GET, errorPermissions.Operation)
 	})
@@ -284,10 +284,10 @@ func TestClient_GetAccessor(t *testing.T) {
 
 		actual, err := client.GetAccessor(t.Context(), "my-object-id", "", "user-id", true)
 		assert.Empty(t, actual)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorType)
 		assert.Equal(t, permissions.GET, errorPermissions.Operation)
 	})
@@ -297,10 +297,10 @@ func TestClient_GetAccessor(t *testing.T) {
 
 		actual, err := client.GetAccessor(t.Context(), "my-object-id", "group", "", true)
 		assert.Empty(t, actual)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorID)
 		assert.Equal(t, permissions.GET, errorPermissions.Operation)
 	})
@@ -323,7 +323,7 @@ func TestClient_GetAccessor(t *testing.T) {
 
 		resp, err := client.GetAccessor(t.Context(), "my-object-id", "group", "4c75c5cb-4f85-4a49-811a-cdf9ae55fd4e", true)
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, resp)
 		assert.Equal(t, getResponse, string(resp.Data))
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
@@ -342,7 +342,7 @@ func TestClient_GetAccessor(t *testing.T) {
 
 		_, err := client.GetAccessor(t.Context(), "my-object-id", "group", "4c75c5cb-4f85-4a49-811a-cdf9ae55fd4e", false)
 
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("If settings object with ID doesn't exists on server returns error", func(t *testing.T) {
@@ -366,10 +366,10 @@ func TestClient_GetAccessor(t *testing.T) {
 
 		resp, err := client.GetAccessor(t.Context(), "some-object-id", "user", "uid", true)
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, errorResponse, string(apiErr.Body))
 	})
@@ -382,10 +382,10 @@ func TestClient_GetAccessor(t *testing.T) {
 		server.Close()
 		resp, err := client.GetAccessor(t.Context(), "some-object-id", "user", "uid", true)
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.Equal(t, permissions.GET, errorPermissions.Operation)
 	})
 }
@@ -396,10 +396,10 @@ func TestClient_Create(t *testing.T) {
 
 		resp, err := client.Create(t.Context(), "", true, nil)
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
 		assert.Equal(t, permissions.POST, errorPermissions.Operation)
 	})
@@ -424,7 +424,7 @@ func TestClient_Create(t *testing.T) {
 
 		actual, err := client.Create(t.Context(), "my-object-id", true, json.RawMessage(given))
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotEmpty(t, actual)
 		assert.Equal(t, http.StatusCreated, actual.StatusCode)
 	})
@@ -443,7 +443,7 @@ func TestClient_Create(t *testing.T) {
 
 		_, err := client.Create(t.Context(), "my-object-id", false, json.RawMessage(given))
 
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("when connection to server fails, error is returned", func(t *testing.T) {
@@ -456,10 +456,10 @@ func TestClient_Create(t *testing.T) {
 		server.Close()
 		resp, err := client.Create(t.Context(), "my-object-id", true, json.RawMessage(given))
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.Equal(t, permissions.POST, errorPermissions.Operation)
 	})
 }
@@ -470,10 +470,10 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 
 		resp, err := client.UpdateAllUsersAccessor(t.Context(), "", true, nil)
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
 		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
 	})
@@ -502,7 +502,7 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 		resp, err := client.UpdateAllUsersAccessor(t.Context(), "my-object-id", true, json.RawMessage(given))
 
 		assert.NotEmpty(t, resp)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	})
 
 	t.Run("tries to update permission for settings object without adminAccess", func(t *testing.T) {
@@ -520,7 +520,7 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 
 		_, err := client.UpdateAllUsersAccessor(t.Context(), "my-object-id", false, json.RawMessage(given))
 
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("permission update for non existing settings object fails with error", func(t *testing.T) {
@@ -545,10 +545,10 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 		resp, err := client.UpdateAllUsersAccessor(t.Context(), "some-object-id", true, nil)
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, get404Response, string(apiErr.Body))
 	})
@@ -563,10 +563,10 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 		server.Close()
 		resp, err := client.UpdateAllUsersAccessor(t.Context(), "my-object-id", true, json.RawMessage(given))
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
 	})
 }
@@ -577,10 +577,10 @@ func TestClient_UpdateAccessor(t *testing.T) {
 
 		resp, err := client.UpdateAccessor(t.Context(), "", "user", "uid", true, nil)
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
 		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
 	})
@@ -590,10 +590,10 @@ func TestClient_UpdateAccessor(t *testing.T) {
 
 		resp, err := client.UpdateAccessor(t.Context(), "object-id", "", "uid", true, nil)
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorType)
 		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
 	})
@@ -603,10 +603,10 @@ func TestClient_UpdateAccessor(t *testing.T) {
 
 		resp, err := client.UpdateAccessor(t.Context(), "object-id", "user", "", true, nil)
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorID)
 		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
 	})
@@ -635,7 +635,7 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		resp, err := client.UpdateAccessor(t.Context(), "my-object-id", "user", "03c7e839-ee7e-4023-b5db-6da0dc9697bc", true, json.RawMessage(given))
 
 		assert.NotEmpty(t, resp)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 	})
 
@@ -656,7 +656,7 @@ func TestClient_UpdateAccessor(t *testing.T) {
 
 		_, err := client.UpdateAccessor(t.Context(), "my-object-id", "user", "03c7e839-ee7e-4023-b5db-6da0dc9697bc", false, json.RawMessage(given))
 
-		assert.Error(t, err)
+		require.Error(t, err)
 
 	})
 
@@ -682,10 +682,10 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		resp, err := client.UpdateAccessor(t.Context(), "some-object-id", "user", "uid", true, nil)
 
 		assert.Empty(t, resp)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
-		assert.ErrorAs(t, err, &apiErr)
+		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
 		assert.Equal(t, get404Response, string(apiErr.Body))
 	})
@@ -700,10 +700,10 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		server.Close()
 		resp, err := client.UpdateAccessor(t.Context(), "some-object-id", "user", "uid", true, json.RawMessage(given))
 		assert.Empty(t, resp)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.Equal(t, permissions.PUT, errorPermissions.Operation)
 	})
 }
@@ -714,10 +714,10 @@ func TestClient_DeleteAccessor(t *testing.T) {
 
 		actual, err := client.DeleteAccessor(t.Context(), "", "user", "uid", true)
 		assert.Empty(t, actual)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
 		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
 	})
@@ -727,10 +727,10 @@ func TestClient_DeleteAccessor(t *testing.T) {
 
 		actual, err := client.DeleteAccessor(t.Context(), "object-id", "", "uid", true)
 		assert.Empty(t, actual)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorType)
 		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
 	})
@@ -740,10 +740,10 @@ func TestClient_DeleteAccessor(t *testing.T) {
 
 		actual, err := client.DeleteAccessor(t.Context(), "object-id", "user", "", true)
 		assert.Empty(t, actual)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingAccessorID)
 		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
 	})
@@ -767,7 +767,7 @@ func TestClient_DeleteAccessor(t *testing.T) {
 
 		actual, err := client.DeleteAccessor(t.Context(), "my-object-id", "user", "uid", true)
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, actual.StatusCode, http.StatusOK)
 	})
 
@@ -785,7 +785,7 @@ func TestClient_DeleteAccessor(t *testing.T) {
 
 		_, err := client.DeleteAccessor(t.Context(), "my-object-id", "user", "uid", false)
 
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("If settings object with ID doesn't exists on server returns an error", func(t *testing.T) {
@@ -810,7 +810,7 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		actual, err := client.DeleteAccessor(t.Context(), "some-unknown-id", "user", "uid", true)
 
 		assert.Empty(t, actual)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
 		errors.As(err, &apiErr)
@@ -826,10 +826,10 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		server.Close()
 		actual, err := client.DeleteAccessor(t.Context(), "some-unknown-id", "user", "uid", true)
 		assert.Empty(t, actual)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
 	})
 }
@@ -840,10 +840,10 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 
 		actual, err := client.DeleteAllUsersAccessor(t.Context(), "", true)
 		assert.Empty(t, actual)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.ErrorIs(t, errorPermissions, permissions.ErrorMissingObjectID)
 		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
 	})
@@ -867,7 +867,7 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 
 		actual, err := client.DeleteAllUsersAccessor(t.Context(), "my-object-id", true)
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, actual.StatusCode, http.StatusOK)
 	})
 
@@ -885,7 +885,7 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 
 		_, err := client.DeleteAllUsersAccessor(t.Context(), "my-object-id", false)
 
-		assert.Error(t, err)
+		require.Error(t, err)
 	})
 
 	t.Run("If settings object with ID doesn't exists on server returns an error", func(t *testing.T) {
@@ -910,7 +910,7 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 		actual, err := client.DeleteAllUsersAccessor(t.Context(), "some-unknown-id", true)
 
 		assert.Empty(t, actual)
-		assert.ErrorAs(t, err, &api.APIError{})
+		require.ErrorAs(t, err, &api.APIError{})
 
 		var apiErr api.APIError
 		errors.As(err, &apiErr)
@@ -926,10 +926,10 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 		server.Close()
 		actual, err := client.DeleteAllUsersAccessor(t.Context(), "some-unknown-id", true)
 		assert.Empty(t, actual)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		var errorPermissions permissions.ErrorPermissions
-		assert.ErrorAs(t, err, &errorPermissions)
+		require.ErrorAs(t, err, &errorPermissions)
 		assert.Equal(t, permissions.DELETE, errorPermissions.Operation)
 	})
 }

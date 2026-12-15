@@ -72,7 +72,7 @@ func TestClient_CRUD(t *testing.T) {
 	t.Run("GET", func(t *testing.T) {
 		resp, err := client.GET(t.Context(), "/test", RequestOptions{})
 
-		assert.NoError(t, err, "Unexpected error")
+		require.NoError(t, err, "Unexpected error")
 		assert.Equal(t, http.StatusOK, resp.StatusCode, "Expected status code 200")
 		assert.Equal(t, http.MethodGet, resp.Request.Method)
 		assert.Equal(t, baseURL.String()+"/test", resp.Request.URL.String())
@@ -81,7 +81,7 @@ func TestClient_CRUD(t *testing.T) {
 	t.Run("POST", func(t *testing.T) {
 		resp, err := client.POST(t.Context(), "/test", nil, RequestOptions{})
 
-		assert.NoError(t, err, "Unexpected error")
+		require.NoError(t, err, "Unexpected error")
 		assert.Equal(t, http.StatusCreated, resp.StatusCode, "Expected status code 201")
 		assert.Equal(t, http.MethodPost, resp.Request.Method)
 		assert.Equal(t, baseURL.String()+"/test", resp.Request.URL.String())
@@ -90,7 +90,7 @@ func TestClient_CRUD(t *testing.T) {
 	t.Run("PUT", func(t *testing.T) {
 		resp, err := client.PUT(t.Context(), "/test", nil, RequestOptions{})
 
-		assert.NoError(t, err, "Unexpected error")
+		require.NoError(t, err, "Unexpected error")
 		assert.Equal(t, http.StatusNoContent, resp.StatusCode, "Expected status code 204")
 		assert.Equal(t, http.MethodPut, resp.Request.Method)
 		assert.Equal(t, baseURL.String()+"/test", resp.Request.URL.String())
@@ -99,7 +99,7 @@ func TestClient_CRUD(t *testing.T) {
 	t.Run("DELETE", func(t *testing.T) {
 		resp, err := client.DELETE(t.Context(), "/test", RequestOptions{})
 
-		assert.NoError(t, err, "Unexpected error")
+		require.NoError(t, err, "Unexpected error")
 		assert.Equal(t, http.StatusNoContent, resp.StatusCode, "Expected status code 204")
 		assert.Equal(t, http.MethodDelete, resp.Request.Method)
 		assert.Equal(t, baseURL.String()+"/test", resp.Request.URL.String())
@@ -229,7 +229,7 @@ func TestClient_CRUD_TransportErrors(t *testing.T) {
 		t.Run(tc.method, func(t *testing.T) {
 			resp, err := tc.requestFn(t.Context())
 
-			assert.Error(t, err, "Expected error")
+			require.Error(t, err, "Expected error")
 			assert.Zero(t, resp, "Expected response to be zero")
 		})
 	}
@@ -286,7 +286,7 @@ func TestClient_CRUD_EOFIsWrappedInUserfriendlyError(t *testing.T) {
 		t.Run(tc.method, func(t *testing.T) {
 			_, err := tc.requestFn(t.Context())
 
-			assert.Error(t, err, "Expected error")
+			require.Error(t, err, "Expected error")
 			assert.ErrorContains(t, err, "connection closed unexpectedly")
 		})
 	}
@@ -426,9 +426,9 @@ func TestClient_WithHTTPListener(t *testing.T) {
 			err := test.restClientCalls(t.Context(), NewClient(baseURL, test.httpClient, WithHTTPListener(httpListener)))
 			wg.Wait()
 			if test.expectError {
-				assert.Error(t, err)
+				require.Error(t, err)
 			} else {
-				assert.NoError(t, err)
+				require.NoError(t, err)
 			}
 		})
 	}
@@ -514,7 +514,7 @@ func TestClient_WithRateLimiting(t *testing.T) {
 			client.retryOptions = &RetryOptions{MaxRetries: 1, ShouldRetryFunc: RetryIfNotSuccess}
 
 			resp, err := client.GET(t.Context(), "irrelevant", RequestOptions{})
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			assert.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
 			assert.Equal(t, tt.wantBlockingTime.Seconds(), clock.requestedWait.Seconds())
 		})
@@ -664,11 +664,10 @@ func TestClient_WithRetriesAndRateLimit(t *testing.T) {
 
 	resp, err := client.GET(t.Context(), "/sample/endpoint", RequestOptions{QueryParams: url.Values{"type": {"car", "bike"}}})
 
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotNil(t, resp)
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 
-	assert.NoError(t, err)
 	body, _ := io.ReadAll(resp.Body)
 	defer resp.Body.Close()
 	assert.Equal(t, `{ "hello": "there" }`, string(body))
@@ -751,7 +750,7 @@ func TestClient_WithRetryOnError(t *testing.T) {
 
 		_, err := client.GET(t.Context(), "", RequestOptions{})
 
-		assert.ErrorIs(t, err, io.ErrUnexpectedEOF)
+		require.ErrorIs(t, err, io.ErrUnexpectedEOF)
 		assert.Equal(t, 3, transport.attempts)
 	})
 
@@ -764,7 +763,7 @@ func TestClient_WithRetryOnError(t *testing.T) {
 
 		_, err := client.POST(t.Context(), "", nil, RequestOptions{})
 
-		assert.ErrorIs(t, err, io.ErrUnexpectedEOF)
+		require.ErrorIs(t, err, io.ErrUnexpectedEOF)
 		assert.Equal(t, 1, transport.attempts)
 	})
 
@@ -798,7 +797,7 @@ func TestClient_WithRetryOnError(t *testing.T) {
 
 		_, err := client.GET(ctx, "", RequestOptions{})
 
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.LessOrEqual(t, transport.attempts, 1)
 	})
 

@@ -174,7 +174,7 @@ func TestGetNode(t *testing.T) {
 
 		resp, err := client.GetNode(t.Context(), "")
 
-		assert.ErrorIs(t, err, api.ValidationError{Resource: "synthetic nodes", Field: "id", Reason: "is empty"})
+		require.ErrorIs(t, err, api.ValidationError{Resource: "synthetic nodes", Field: "id", Reason: "is empty"})
 		assert.Empty(t, resp)
 	})
 
