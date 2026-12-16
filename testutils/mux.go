@@ -17,6 +17,8 @@ package testutils
 import (
 	"net/http"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // NoCallsMux returns a mux that fails the test on any request. Use it for tests that expect no request to be sent.
@@ -24,7 +26,7 @@ func NoCallsMux(t *testing.T) *http.ServeMux {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(_ http.ResponseWriter, r *http.Request) {
-		t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+		assert.Failf(t, "unexpected request", "%s %s", r.Method, r.URL)
 	})
 	return mux
 }

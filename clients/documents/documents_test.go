@@ -231,9 +231,7 @@ This is the document content`
 // This function is used to ensure that such files are properly cleaned up after processing multipart responses.
 func getTemporaryMultipartFileCount(t *testing.T) int {
 	entries, err := os.ReadDir(os.TempDir())
-	if err != nil {
-		t.Fatalf("failed to read temp dir: %v", err)
-	}
+	require.NoError(t, err, "failed to read temp dir")
 	count := 0
 	for _, entry := range entries {
 		if strings.HasPrefix(entry.Name(), "multipart-") {
@@ -403,7 +401,7 @@ func TestDocumentClient_Create(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 		})
 		mux.HandleFunc("DELETE "+trashPath+"/"+createdID, func(w http.ResponseWriter, r *http.Request) {
-			t.Errorf("trash must not be purged when the delete fails")
+			assert.Fail(t, "trash must not be purged when the delete fails")
 		})
 		client := newClient(t, mux)
 
@@ -528,8 +526,7 @@ This is the document content
 		mux := http.NewServeMux()
 		handleGet(mux, strings.ReplaceAll(getPayload, documents.Dashboard, someArbitraryDocumentType))
 		mux.HandleFunc("PATCH "+documentPath, func(w http.ResponseWriter, r *http.Request) {
-			if err := r.ParseMultipartForm(32 << 10); err != nil { // 32 kb
-				t.Errorf("Unable to parse multipart form data: %s", err)
+			if err := r.ParseMultipartForm(32 << 10); !assert.NoError(t, err, "unable to parse multipart form data") { // 32 kb
 				return
 			}
 
@@ -665,7 +662,7 @@ func TestDocumentClient_List(t *testing.T) {
 				w.WriteHeader(http.StatusOK)
 				_, _ = w.Write([]byte(listPayloadPage2))
 			default:
-				t.Errorf("unexpected page-key %q", v)
+				assert.Failf(t, "unexpected page-key", "%q", v)
 			}
 		})
 		client := newClient(t, mux)
@@ -719,7 +716,7 @@ func TestDocumentClient_List(t *testing.T) {
 			case "next": // the request for the second page fails
 				w.WriteHeader(http.StatusInternalServerError)
 			default:
-				t.Errorf("unexpected page-key %q", v)
+				assert.Failf(t, "unexpected page-key", "%q", v)
 			}
 		})
 		client := newClient(t, mux)

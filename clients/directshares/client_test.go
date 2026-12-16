@@ -76,7 +76,7 @@ func TestList(t *testing.T) {
 			case "key_for_next_page":
 				testutils.WriteJSON(w, http.StatusOK, apiResponse2)
 			default:
-				t.Errorf("unexpected page-key: %s", v)
+				assert.Failf(t, "unexpected page-key", "%q", v)
 			}
 		})
 		server := httptest.NewServer(mux)
@@ -278,7 +278,7 @@ func TestGetRecipients(t *testing.T) {
 			case "key_for_next_page":
 				testutils.WriteJSON(w, http.StatusOK, apiResponse2)
 			default:
-				t.Errorf("unexpected page-key: %s", v)
+				assert.Failf(t, "unexpected page-key", "%q", v)
 			}
 		})
 		server := httptest.NewServer(mux)

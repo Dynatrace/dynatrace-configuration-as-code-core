@@ -411,7 +411,7 @@ func TestUpdate(t *testing.T) {
 			testutils.WriteJSON(w, http.StatusOK, activeBucketResponse)
 		})
 		mux.HandleFunc("PUT "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
-			t.Errorf("unmodified bucket must not be updated")
+			assert.Fail(t, "unmodified bucket must not be updated")
 		})
 		server := httptest.NewServer(mux)
 		defer server.Close()
@@ -459,7 +459,7 @@ func TestUpdate(t *testing.T) {
 			testutils.WriteJSON(w, http.StatusForbidden, "expected error, we don't want to get")
 		})
 		mux.HandleFunc("PUT "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
-			t.Errorf("PUT must not be called when GET fails")
+			assert.Fail(t, "PUT must not be called when GET fails")
 		})
 		server := httptest.NewServer(mux)
 		defer server.Close()
