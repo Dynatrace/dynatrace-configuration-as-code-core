@@ -634,7 +634,7 @@ func TestClient_WithRetriesAndRateLimit(t *testing.T) {
 	}
 	apiCalls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
-		if apiCalls > len(responses) {
+		if apiCalls >= len(responses) {
 			assert.Fail(t, "test server received more calls than expected")
 			return
 		}
