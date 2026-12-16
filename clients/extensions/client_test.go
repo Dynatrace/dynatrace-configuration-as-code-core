@@ -66,13 +66,13 @@ func pagedHandler(t *testing.T, pageSize string, firstPage func(w http.ResponseW
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch v := r.URL.Query().Get(nextPageKeyParam); v {
 		case "":
-			require.Equal(t, pageSize, r.URL.Query().Get(pageSizeParam))
+			assert.Equal(t, pageSize, r.URL.Query().Get(pageSizeParam))
 			firstPage(w)
 		case "key_for_next_page":
-			require.Equal(t, "", r.URL.Query().Get(pageSizeParam))
+			assert.Equal(t, "", r.URL.Query().Get(pageSizeParam))
 			secondPage(w)
 		default:
-			require.Failf(t, "unexpected call", "unexpected call with next-page-key=%s", v)
+			assert.Failf(t, "unexpected call", "unexpected call with next-page-key=%s", v)
 		}
 	}
 }
@@ -296,7 +296,7 @@ func TestListMonitoringConfigurations(t *testing.T) {
 
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET "+fooMonitoringConfigsPath, func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, filter, r.URL.Query().Get("filter"))
+			assert.Equal(t, filter, r.URL.Query().Get("filter"))
 			testutils.WriteJSON(w, http.StatusOK, apiResponse)
 		})
 		client := newTestClient(t, mux)
@@ -317,7 +317,7 @@ func TestListMonitoringConfigurations(t *testing.T) {
 
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET "+fooMonitoringConfigsPath, func(w http.ResponseWriter, r *http.Request) {
-			require.False(t, r.URL.Query().Has("filter"))
+			assert.False(t, r.URL.Query().Has("filter"))
 			testutils.WriteJSON(w, http.StatusOK, apiResponse)
 		})
 		client := newTestClient(t, mux)
@@ -522,7 +522,7 @@ func TestCreateMonitoringConfiguration(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("POST "+fooMonitoringConfigsPath, func(w http.ResponseWriter, r *http.Request) {
 			requestBody, _ := io.ReadAll(r.Body)
-			require.JSONEq(t, given, string(requestBody))
+			assert.JSONEq(t, given, string(requestBody))
 			testutils.WriteJSON(w, http.StatusCreated, `{"objectId": "new-config-id"}`)
 		})
 		client := newTestClient(t, mux)
@@ -583,7 +583,7 @@ func TestUpdateMonitoringConfiguration(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("PUT "+fooMonitoringConfigsPath+"/config-id-1", func(w http.ResponseWriter, r *http.Request) {
 			requestBody, _ := io.ReadAll(r.Body)
-			require.JSONEq(t, given, string(requestBody))
+			assert.JSONEq(t, given, string(requestBody))
 			testutils.WriteJSON(w, http.StatusOK, `{"objectId": "config-id-1"}`)
 		})
 		client := newTestClient(t, mux)

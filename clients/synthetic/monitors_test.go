@@ -35,7 +35,7 @@ func TestListMonitors(t *testing.T) {
 	t.Run("extracts monitors and sends selector", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /platform/synthetic/v1/monitors", func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, "externalId(abc),enabled(true)", r.URL.Query().Get("monitor-selector"))
+			assert.Equal(t, "externalId(abc),enabled(true)", r.URL.Query().Get("monitor-selector"))
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(response))
 		})
@@ -56,7 +56,7 @@ func TestListMonitors(t *testing.T) {
 	t.Run("omits selector when empty", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /platform/synthetic/v1/monitors", func(w http.ResponseWriter, r *http.Request) {
-			require.Empty(t, r.URL.RawQuery)
+			assert.Empty(t, r.URL.RawQuery)
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(response))
 		})
@@ -258,7 +258,7 @@ func TestCreateMonitor(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("POST /platform/synthetic/v1/monitors", func(w http.ResponseWriter, r *http.Request) {
 			b, _ := io.ReadAll(r.Body)
-			require.Equal(t, body, string(b))
+			assert.Equal(t, body, string(b))
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(response))
 		})
@@ -318,7 +318,7 @@ func TestUpdateMonitor(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("PUT /platform/synthetic/v1/monitors/HTTP_CHECK-1", func(w http.ResponseWriter, r *http.Request) {
 			b, _ := io.ReadAll(r.Body)
-			require.Equal(t, body, string(b))
+			assert.Equal(t, body, string(b))
 			w.WriteHeader(http.StatusNoContent)
 		})
 		server := httptest.NewServer(mux)

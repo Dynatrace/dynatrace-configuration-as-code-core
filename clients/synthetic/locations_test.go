@@ -35,9 +35,9 @@ func TestListLocations(t *testing.T) {
 	t.Run("extracts locations and sends filters", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /platform/synthetic/v1/locations", func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, "AWS", r.URL.Query().Get("cloud-platform"))
-			require.Equal(t, "PRIVATE", r.URL.Query().Get("type"))
-			require.Equal(t, "BROWSER", r.URL.Query().Get("capability"))
+			assert.Equal(t, "AWS", r.URL.Query().Get("cloud-platform"))
+			assert.Equal(t, "PRIVATE", r.URL.Query().Get("type"))
+			assert.Equal(t, "BROWSER", r.URL.Query().Get("capability"))
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(response))
 		})
@@ -58,7 +58,7 @@ func TestListLocations(t *testing.T) {
 	t.Run("omits filters when empty", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /platform/synthetic/v1/locations", func(w http.ResponseWriter, r *http.Request) {
-			require.Empty(t, r.URL.RawQuery)
+			assert.Empty(t, r.URL.RawQuery)
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(response))
 		})
@@ -76,9 +76,9 @@ func TestListLocations(t *testing.T) {
 	t.Run("sends only set filters", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /platform/synthetic/v1/locations", func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, "PUBLIC", r.URL.Query().Get("type"))
-			require.NotContains(t, r.URL.Query(), "cloud-platform")
-			require.NotContains(t, r.URL.Query(), "capability")
+			assert.Equal(t, "PUBLIC", r.URL.Query().Get("type"))
+			assert.NotContains(t, r.URL.Query(), "cloud-platform")
+			assert.NotContains(t, r.URL.Query(), "capability")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(response))
 		})
@@ -225,7 +225,7 @@ func TestCreateLocation(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("POST /platform/synthetic/v1/locations", func(w http.ResponseWriter, r *http.Request) {
 			b, _ := io.ReadAll(r.Body)
-			require.Equal(t, body, string(b))
+			assert.Equal(t, body, string(b))
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(response))
 		})
@@ -285,7 +285,7 @@ func TestUpdateLocation(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("PUT /platform/synthetic/v1/locations/SYNTHETIC_LOCATION-1", func(w http.ResponseWriter, r *http.Request) {
 			b, _ := io.ReadAll(r.Body)
-			require.Equal(t, body, string(b))
+			assert.Equal(t, body, string(b))
 			w.WriteHeader(http.StatusNoContent)
 		})
 		server := httptest.NewServer(mux)
@@ -469,7 +469,7 @@ func TestUpdatePublicLocationsStatus(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("PUT /platform/synthetic/v1/locations/status", func(w http.ResponseWriter, r *http.Request) {
 			b, _ := io.ReadAll(r.Body)
-			require.Equal(t, body, string(b))
+			assert.Equal(t, body, string(b))
 			w.WriteHeader(http.StatusNoContent)
 		})
 		server := httptest.NewServer(mux)

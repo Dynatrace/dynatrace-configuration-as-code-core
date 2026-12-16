@@ -402,7 +402,7 @@ func TestAddRecipients(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("POST /platform/document/v1/direct-shares/direct-share-id-1/recipients/add", func(w http.ResponseWriter, r *http.Request) {
 			requestBody, _ := io.ReadAll(r.Body)
-			require.JSONEq(t, given, string(requestBody))
+			assert.JSONEq(t, given, string(requestBody))
 			w.WriteHeader(http.StatusOK)
 		})
 		server := httptest.NewServer(mux)
@@ -470,7 +470,7 @@ func TestRemoveRecipients(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("POST /platform/document/v1/direct-shares/direct-share-id-1/recipients/remove", func(w http.ResponseWriter, r *http.Request) {
 			requestBody, _ := io.ReadAll(r.Body)
-			require.JSONEq(t, given, string(requestBody))
+			assert.JSONEq(t, given, string(requestBody))
 			w.WriteHeader(http.StatusOK)
 		})
 		server := httptest.NewServer(mux)
@@ -547,7 +547,7 @@ func TestCreate(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("POST /platform/document/v1/direct-shares", func(w http.ResponseWriter, r *http.Request) {
 			requestBody, _ := io.ReadAll(r.Body)
-			require.JSONEq(t, given, string(requestBody))
+			assert.JSONEq(t, given, string(requestBody))
 			w.WriteHeader(http.StatusCreated)
 		})
 		server := httptest.NewServer(mux)

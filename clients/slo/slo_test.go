@@ -92,7 +92,7 @@ func TestList(t *testing.T) {
 				writer.WriteHeader(http.StatusOK)
 				writer.Write([]byte(apiResponse2))
 			default:
-				require.Failf(t, "unexpected call", "unexpected call with page-key= %s", v)
+				assert.Failf(t, "unexpected call", "unexpected call with page-key= %s", v)
 			}
 		})
 		server := httptest.NewServer(mux)
@@ -142,7 +142,7 @@ func TestList(t *testing.T) {
 				writer.WriteHeader(http.StatusInternalServerError)
 				writer.Write([]byte("Some error message from the server"))
 			default:
-				require.Failf(t, "unexpected call", "unexpected call with page-key= %s", v)
+				assert.Failf(t, "unexpected call", "unexpected call with page-key= %s", v)
 			}
 		})
 		server := httptest.NewServer(mux)
@@ -278,7 +278,7 @@ func TestCreate(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /platform/slo/v1/slos", func(writer http.ResponseWriter, request *http.Request) {
 		requestBody, _ := io.ReadAll(request.Body)
-		require.JSONEq(t, given, string(requestBody))
+		assert.JSONEq(t, given, string(requestBody))
 
 		writer.WriteHeader(http.StatusCreated)
 	})
@@ -344,9 +344,9 @@ func TestUpdate(t *testing.T) {
 			writer.Write([]byte(getResponse))
 		})
 		mux.HandleFunc("PUT /platform/slo/v1/slos/slo-id-1", func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, "ver1", request.URL.Query().Get("optimistic-locking-version"), "'optimistic-locking-version' should be the same as 'version' value from the get response")
+			assert.Equal(t, "ver1", request.URL.Query().Get("optimistic-locking-version"), "'optimistic-locking-version' should be the same as 'version' value from the get response")
 			requestBody, _ := io.ReadAll(request.Body)
-			require.JSONEq(t, payload, string(requestBody))
+			assert.JSONEq(t, payload, string(requestBody))
 
 			writer.WriteHeader(http.StatusOK)
 		})
@@ -427,7 +427,7 @@ func TestDelete(t *testing.T) {
 			writer.Write([]byte(getResponse))
 		})
 		mux.HandleFunc("DELETE /platform/slo/v1/slos/slo-id-1", func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, "ver1", request.URL.Query().Get("optimistic-locking-version"), "'optimistic-locking-version' should be the same as 'version' value from the get response")
+			assert.Equal(t, "ver1", request.URL.Query().Get("optimistic-locking-version"), "'optimistic-locking-version' should be the same as 'version' value from the get response")
 
 			writer.WriteHeader(http.StatusNoContent)
 		})
