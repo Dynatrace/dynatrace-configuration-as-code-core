@@ -374,7 +374,7 @@ func TestAutomationClient_List(t *testing.T) {
 			case "2":
 				testutils.WriteJSON(w, http.StatusOK, payloadePages[1])
 			default:
-				t.Errorf("unexpected offset %q", offset)
+				assert.Failf(t, "unexpected offset", "%q", offset)
 			}
 		})
 		client := newClient(t, mux)
@@ -402,7 +402,7 @@ func TestAutomationClient_List(t *testing.T) {
 			case "1":
 				testutils.WriteJSON(w, http.StatusOK, `{ "count": 2,"results": [ {"id": "da105889-3817-435a-8b15-ec9777374b99","title": "Workflow2"} ] }`)
 			default:
-				t.Errorf("unexpected offset %q", offset)
+				assert.Failf(t, "unexpected offset", "%q", offset)
 			}
 		})
 		client := newClient(t, mux)
@@ -424,7 +424,7 @@ func TestAutomationClient_List(t *testing.T) {
 			case "2":
 				testutils.WriteJSON(w, http.StatusInternalServerError, `{}`)
 			default:
-				t.Errorf("unexpected offset %q", offset)
+				assert.Failf(t, "unexpected offset", "%q", offset)
 			}
 		})
 		client := newClient(t, mux)
@@ -494,9 +494,7 @@ func TestAutomationClient_List_PaginationLogic(t *testing.T) {
 			assert.Len(t, offsetQuery, 1)
 			var err error
 			offset, err = strconv.Atoi(offsetQuery[0])
-			if err != nil {
-				t.Fatalf("failed to parse query string: %v", err)
-			}
+			assert.NoError(t, err, "failed to parse query string")
 		}
 
 		end := min(offset+pageSize, len(serverData))

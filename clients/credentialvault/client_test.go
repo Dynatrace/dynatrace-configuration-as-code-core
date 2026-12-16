@@ -93,7 +93,7 @@ func TestList(t *testing.T) {
 				require.Equal(t, "", r.URL.Query().Get(pageSizeParam))
 				testutils.WriteJSON(w, http.StatusOK, apiResponse2)
 			default:
-				t.Errorf("unexpected page key: %s", r.URL.Query().Get(nextPageKeyParam))
+				assert.Failf(t, "unexpected page key", "%q", r.URL.Query().Get(nextPageKeyParam))
 			}
 		})
 		client := newClient(t, mux)

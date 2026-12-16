@@ -313,9 +313,7 @@ func TestClient_WithRetries(t *testing.T) {
 	}))
 
 	resp, err := client.GET(t.Context(), "", RequestOptions{})
-	if err != nil {
-		t.Fatalf("failed to send GET request: %v", err)
-	}
+	require.NoError(t, err, "failed to send GET request")
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Equal(t, 2, apiHits)
 }
@@ -363,9 +361,7 @@ func TestClient_WithIgnoredRetries(t *testing.T) {
 	}))
 
 	resp, err := client.GET(t.Context(), "", RequestOptions{})
-	if err != nil {
-		t.Fatalf("failed to send GET request: %v", err)
-	}
+	require.NoError(t, err, "failed to send GET request")
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
 	assert.Equal(t, 1, apiHits)
 }
@@ -639,7 +635,8 @@ func TestClient_WithRetriesAndRateLimit(t *testing.T) {
 	apiCalls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		if apiCalls > len(responses) {
-			t.Fatal("test server received more calls than expected")
+			assert.Fail(t, "test server received more calls than expected")
+			return
 		}
 
 		resp := responses[apiCalls]
@@ -702,9 +699,7 @@ func TestClient_RequestOptionsCustomShouldRetryFunc(t *testing.T) {
 	client := NewClient(baseURL, server.Client(), WithRetryOptions(&RetryOptions{MaxRetries: 1, ShouldRetryFunc: func(resp *http.Response) bool { return false }}))
 
 	resp, err := client.GET(t.Context(), "", RequestOptions{CustomShouldRetryFunc: func(resp *http.Response) bool { return resp.StatusCode != http.StatusOK }})
-	if err != nil {
-		t.Fatalf("failed to send GET request: %v", err)
-	}
+	require.NoError(t, err, "failed to send GET request")
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Equal(t, 2, apiHits)
 }

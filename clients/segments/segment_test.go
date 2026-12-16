@@ -558,7 +558,7 @@ func TestUpdate(t *testing.T) {
 			w.Write([]byte(apiExistingResource))
 		})
 		mux.HandleFunc("PUT /platform/storage/filter-segments/v1/filter-segments/"+uid, func(w http.ResponseWriter, r *http.Request) {
-			t.Errorf("should failt at owner validation")
+			assert.Fail(t, "unexpected PUT call, should have failed at owner validation")
 		})
 		server := httptest.NewServer(mux)
 		defer server.Close()
@@ -604,7 +604,7 @@ func TestUpdate(t *testing.T) {
 			w.Write([]byte(apiExistingResource))
 		})
 		mux.HandleFunc("PUT /platform/storage/filter-segments/v1/filter-segments/"+uid, func(w http.ResponseWriter, r *http.Request) {
-			t.Errorf("should failt at unmarshall payload")
+			assert.Fail(t, "unexpected PUT call, should have failed at unmarshal payload")
 		})
 		server := httptest.NewServer(mux)
 		defer server.Close()
@@ -688,16 +688,16 @@ func TestDelete(t *testing.T) {
 
 func assertRequestPayload(t *testing.T, r *http.Request, expectedUID string, expectedOwner string) {
 	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		t.Error("invalid payload type")
+	if !assert.NoError(t, err, "unable to read request body") {
+		return
 	}
 	var testRequest struct {
 		Owner string `json:"owner"`
 		UID   string `json:"uid"`
 	}
 	err = json.Unmarshal(data, &testRequest)
-	if err != nil {
-		t.Fatal(err)
+	if !assert.NoError(t, err) {
+		return
 	}
 	assert.Equal(t, testRequest.Owner, expectedOwner)
 	assert.Equal(t, testRequest.UID, expectedUID)
