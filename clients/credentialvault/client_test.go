@@ -87,10 +87,10 @@ func TestList(t *testing.T) {
 		mux.HandleFunc("GET "+entriesPath, func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Query().Get(nextPageKeyParam) {
 			case "":
-				require.Equal(t, "500", r.URL.Query().Get(pageSizeParam))
+				assert.Equal(t, "500", r.URL.Query().Get(pageSizeParam))
 				testutils.WriteJSON(w, http.StatusOK, apiResponse1)
 			case "key_for_next_page":
-				require.Equal(t, "", r.URL.Query().Get(pageSizeParam))
+				assert.Equal(t, "", r.URL.Query().Get(pageSizeParam))
 				testutils.WriteJSON(w, http.StatusOK, apiResponse2)
 			default:
 				assert.Failf(t, "unexpected page key", "%q", r.URL.Query().Get(nextPageKeyParam))
@@ -271,7 +271,7 @@ func TestCreate(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("POST "+entriesPath, func(w http.ResponseWriter, r *http.Request) {
 			requestBody, _ := io.ReadAll(r.Body)
-			require.JSONEq(t, given, string(requestBody))
+			assert.JSONEq(t, given, string(requestBody))
 			testutils.WriteJSON(w, http.StatusCreated, `{"id": "new-id"}`)
 		})
 		client := newClient(t, mux)
@@ -316,7 +316,7 @@ func TestUpdate(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("PUT "+entriesPath+"/my-id", func(w http.ResponseWriter, r *http.Request) {
 			requestBody, _ := io.ReadAll(r.Body)
-			require.JSONEq(t, given, string(requestBody))
+			assert.JSONEq(t, given, string(requestBody))
 			testutils.WriteJSON(w, http.StatusOK, `{}`)
 		})
 		client := newClient(t, mux)

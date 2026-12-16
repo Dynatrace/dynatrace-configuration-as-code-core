@@ -94,7 +94,7 @@ func TestUpdateConfiguration(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("PUT /platform/synthetic/v1/configuration", func(w http.ResponseWriter, r *http.Request) {
 			b, _ := io.ReadAll(r.Body)
-			require.Equal(t, body, string(b))
+			assert.Equal(t, body, string(b))
 			w.WriteHeader(http.StatusNoContent)
 		})
 		server := httptest.NewServer(mux)

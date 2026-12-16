@@ -81,10 +81,10 @@ func TestClient_GetAllAccessors(t *testing.T) {
 					  ]
 					}`
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "true")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "true")
 			t.Log(request.URL.String())
-			require.Equal(t, http.MethodGet, request.Method)
-			require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions", request.URL.Path)
+			assert.Equal(t, http.MethodGet, request.Method)
+			assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions", request.URL.Path)
 
 			writer.WriteHeader(http.StatusOK)
 			writer.Write([]byte(getResponse))
@@ -104,7 +104,7 @@ func TestClient_GetAllAccessors(t *testing.T) {
 
 	t.Run("tries to request all permissions without adminAccess", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "false")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "false")
 			writer.WriteHeader(http.StatusNotFound)
 		}))
 		defer server.Close()
@@ -123,12 +123,12 @@ func TestClient_GetAllAccessors(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			switch request.Method {
 			case http.MethodGet:
-				require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-object-id/permissions", request.URL.Path)
+				assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-object-id/permissions", request.URL.Path)
 
 				writer.WriteHeader(http.StatusNotFound)
 				writer.Write([]byte(errorResponse))
 			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
+				assert.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
 			}
 		}))
 		defer server.Close()
@@ -177,10 +177,10 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 	t.Run("successfully requesting all-user permissions for requested objectID", func(t *testing.T) {
 		getResponse := `{"permissions": ["r","w"],"accessor": {"type": "all-users"}}`
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "true")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "true")
 			t.Log(request.URL.String())
-			require.Equal(t, http.MethodGet, request.Method)
-			require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/all-users", request.URL.Path)
+			assert.Equal(t, http.MethodGet, request.Method)
+			assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/all-users", request.URL.Path)
 
 			writer.WriteHeader(http.StatusOK)
 			writer.Write([]byte(getResponse))
@@ -200,7 +200,7 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 
 	t.Run("tries to request all-user permissions without adminAccess", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "false")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "false")
 			writer.WriteHeader(http.StatusNotFound)
 		}))
 		defer server.Close()
@@ -219,12 +219,12 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			switch request.Method {
 			case http.MethodGet:
-				require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-object-id/permissions/all-users", request.URL.Path)
+				assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-object-id/permissions/all-users", request.URL.Path)
 
 				writer.WriteHeader(http.StatusNotFound)
 				writer.Write([]byte(errorResponse))
 			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
+				assert.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
 			}
 		}))
 		defer server.Close()
@@ -293,10 +293,10 @@ func TestClient_GetAccessor(t *testing.T) {
 	t.Run("successfully requesting group permissions for requested objectID and groupID", func(t *testing.T) {
 		getResponse := `{"permissions": ["r"],"accessor": {"type": "group","id": "4c75c5cb-4f85-4a49-811a-cdf9ae55fd4e"}},`
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "true")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "true")
 			t.Log(request.URL.String())
-			require.Equal(t, http.MethodGet, request.Method)
-			require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/group/4c75c5cb-4f85-4a49-811a-cdf9ae55fd4e", request.URL.Path)
+			assert.Equal(t, http.MethodGet, request.Method)
+			assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/group/4c75c5cb-4f85-4a49-811a-cdf9ae55fd4e", request.URL.Path)
 
 			writer.WriteHeader(http.StatusOK)
 			writer.Write([]byte(getResponse))
@@ -316,7 +316,7 @@ func TestClient_GetAccessor(t *testing.T) {
 
 	t.Run("tries to request group permissions without adminAccess", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "false")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "false")
 
 			writer.WriteHeader(http.StatusNotFound)
 		}))
@@ -336,12 +336,12 @@ func TestClient_GetAccessor(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			switch request.Method {
 			case http.MethodGet:
-				require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-object-id/permissions/user/uid", request.URL.Path)
+				assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-object-id/permissions/user/uid", request.URL.Path)
 
 				writer.WriteHeader(http.StatusNotFound)
 				writer.Write([]byte(errorResponse))
 			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
+				assert.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
 			}
 		}))
 		defer server.Close()
@@ -390,12 +390,12 @@ func TestClient_Create(t *testing.T) {
 		given := `{"accessor": {"id": "03c7e839-ee7e-4023-b5db-6da0dc9697bc","type": "user"},"permissions": ["r"]}`
 
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "true")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "true")
 			t.Log(request.URL.String())
-			require.Equal(t, http.MethodPost, request.Method)
-			require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions", request.URL.Path)
+			assert.Equal(t, http.MethodPost, request.Method)
+			assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions", request.URL.Path)
 			requestBody, _ := io.ReadAll(request.Body)
-			require.JSONEq(t, given, string(requestBody))
+			assert.JSONEq(t, given, string(requestBody))
 
 			writer.WriteHeader(http.StatusCreated)
 		}))
@@ -415,7 +415,7 @@ func TestClient_Create(t *testing.T) {
 		given := `{"accessor": {"id": "03c7e839-ee7e-4023-b5db-6da0dc9697bc","type": "user"},"permissions": ["r"]}`
 
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "false")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "false")
 			writer.WriteHeader(http.StatusNotFound)
 		}))
 		defer server.Close()
@@ -461,16 +461,16 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 		given := `{"permissions": ["r"]}`
 
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "true")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "true")
 			switch request.Method {
 			case http.MethodPut:
-				require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/all-users", request.URL.Path)
+				assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/all-users", request.URL.Path)
 				requestBody, _ := io.ReadAll(request.Body)
-				require.JSONEq(t, given, string(requestBody))
+				assert.JSONEq(t, given, string(requestBody))
 
 				writer.WriteHeader(http.StatusOK)
 			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
+				assert.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
 			}
 		}))
 		defer server.Close()
@@ -488,7 +488,7 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 		given := `{"permissions": ["r"]}`
 		mux := http.NewServeMux()
 		mux.HandleFunc("PUT /platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/all-users", func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "false")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "false")
 			writer.WriteHeader(http.StatusNotFound)
 		})
 		server := httptest.NewServer(mux)
@@ -508,12 +508,12 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			switch request.Method {
 			case http.MethodPut:
-				require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-object-id/permissions/all-users", request.URL.Path)
+				assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-object-id/permissions/all-users", request.URL.Path)
 
 				writer.WriteHeader(http.StatusNotFound)
 				writer.Write([]byte(get404Response))
 			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
+				assert.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
 			}
 		}))
 		defer server.Close()
@@ -585,16 +585,16 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		given := `{"permissions": ["r"]}`
 
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "true")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "true")
 			switch request.Method {
 			case http.MethodPut:
-				require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/user/03c7e839-ee7e-4023-b5db-6da0dc9697bc", request.URL.Path)
+				assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/user/03c7e839-ee7e-4023-b5db-6da0dc9697bc", request.URL.Path)
 				requestBody, _ := io.ReadAll(request.Body)
-				require.JSONEq(t, given, string(requestBody))
+				assert.JSONEq(t, given, string(requestBody))
 
 				writer.WriteHeader(http.StatusOK)
 			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
+				assert.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
 			}
 		}))
 		defer server.Close()
@@ -614,7 +614,7 @@ func TestClient_UpdateAccessor(t *testing.T) {
 
 		mux := http.NewServeMux()
 		mux.HandleFunc("PUT /platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/user/03c7e839-ee7e-4023-b5db-6da0dc9697bc", func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "false")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "false")
 			writer.WriteHeader(http.StatusNotFound)
 		})
 
@@ -636,12 +636,12 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			switch request.Method {
 			case http.MethodPut:
-				require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-object-id/permissions/user/uid", request.URL.Path)
+				assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-object-id/permissions/user/uid", request.URL.Path)
 
 				writer.WriteHeader(http.StatusNotFound)
 				writer.Write([]byte(get404Response))
 			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
+				assert.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
 			}
 		}))
 		defer server.Close()
@@ -711,14 +711,14 @@ func TestClient_DeleteAccessor(t *testing.T) {
 
 	t.Run("successfully deleted permissions for settings object", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "true")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "true")
 			switch request.Method {
 			case http.MethodDelete:
-				require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/user/uid", request.URL.Path)
+				assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/user/uid", request.URL.Path)
 
 				writer.WriteHeader(http.StatusOK)
 			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
+				assert.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
 			}
 		}))
 		defer server.Close()
@@ -735,7 +735,7 @@ func TestClient_DeleteAccessor(t *testing.T) {
 	t.Run("tries to delete permissions for settings object without adminAcdess", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("DELETE /platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/user/uid", func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "false")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "false")
 			writer.WriteHeader(http.StatusNotFound)
 		})
 		server := httptest.NewServer(mux)
@@ -755,12 +755,12 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			switch request.Method {
 			case http.MethodDelete:
-				require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-unknown-id/permissions/user/uid", request.URL.Path)
+				assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-unknown-id/permissions/user/uid", request.URL.Path)
 
 				writer.WriteHeader(http.StatusNotFound)
 				writer.Write([]byte(get404Response))
 			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
+				assert.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
 			}
 		}))
 		defer server.Close()
@@ -808,14 +808,14 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 
 	t.Run("successfully deleted permissions for settings object", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "true")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "true")
 			switch request.Method {
 			case http.MethodDelete:
-				require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/all-users", request.URL.Path)
+				assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/all-users", request.URL.Path)
 
 				writer.WriteHeader(http.StatusOK)
 			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
+				assert.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
 			}
 		}))
 		defer server.Close()
@@ -832,7 +832,7 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 	t.Run("tries to delete permissions for settings object without adminAccess", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("DELETE /platform/classic/environment-api/v2/settings/objects/my-object-id/permissions/all-users", func(writer http.ResponseWriter, request *http.Request) {
-			require.Equal(t, request.URL.Query().Get("adminAccess"), "false")
+			assert.Equal(t, request.URL.Query().Get("adminAccess"), "false")
 			writer.WriteHeader(http.StatusNotFound)
 		})
 		server := httptest.NewServer(mux)
@@ -852,12 +852,12 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			switch request.Method {
 			case http.MethodDelete:
-				require.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-unknown-id/permissions/all-users", request.URL.Path)
+				assert.Equal(t, "/platform/classic/environment-api/v2/settings/objects/some-unknown-id/permissions/all-users", request.URL.Path)
 
 				writer.WriteHeader(http.StatusNotFound)
 				writer.Write([]byte(get404Response))
 			default:
-				require.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
+				assert.Failf(t, "unexpected http call", "unexpected http call: %s %s", request.Method, request.URL)
 			}
 		}))
 		defer server.Close()

@@ -35,8 +35,8 @@ func TestListNodes(t *testing.T) {
 	t.Run("extracts nodes and sends filters", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /platform/synthetic/v1/nodes", func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, "true", r.URL.Query().Get("assigned-to-location"))
-			require.Equal(t, "false", r.URL.Query().Get("containerized"))
+			assert.Equal(t, "true", r.URL.Query().Get("assigned-to-location"))
+			assert.Equal(t, "false", r.URL.Query().Get("containerized"))
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(response))
 		})
@@ -57,7 +57,7 @@ func TestListNodes(t *testing.T) {
 	t.Run("omits filters when nil", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /platform/synthetic/v1/nodes", func(w http.ResponseWriter, r *http.Request) {
-			require.Empty(t, r.URL.RawQuery)
+			assert.Empty(t, r.URL.RawQuery)
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(response))
 		})
@@ -75,8 +75,8 @@ func TestListNodes(t *testing.T) {
 	t.Run("sends only set filters", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /platform/synthetic/v1/nodes", func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, "true", r.URL.Query().Get("containerized"))
-			require.NotContains(t, r.URL.Query(), "assigned-to-location")
+			assert.Equal(t, "true", r.URL.Query().Get("containerized"))
+			assert.NotContains(t, r.URL.Query(), "assigned-to-location")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(response))
 		})
