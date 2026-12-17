@@ -17,6 +17,11 @@
 package accounts
 
 import (
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/dynatrace/dynatrace-configuration-as-code-core/api"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api/rest"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/gen/account_management"
 )
@@ -31,7 +36,24 @@ func NewClient(cl *rest.Client) *Client {
 		Servers: accountmanagement.ServerConfigurations{{
 			URL: cl.BaseURL().String(),
 		}},
-		HTTPClient: cl,
+		HTTPClient: pathSegmentValidatingDoer{client: cl},
 	}
 	return &Client{APIClient: accountmanagement.NewAPIClient(config)}
+}
+
+// pathSegmentValidatingDoer rejects requests with empty or dot path segments. The generated client escapes "/" and "%"
+// in IDs but leaves "", "." and "..", which servers and proxies may resolve to a different resource.
+type pathSegmentValidatingDoer struct {
+	client *rest.Client
+}
+
+func (d pathSegmentValidatingDoer) Do(request *http.Request) (*http.Response, error) {
+	basePath := strings.TrimSuffix(d.client.BaseURL().EscapedPath(), "/")
+	relativePath := strings.TrimLeft(strings.TrimPrefix(request.URL.EscapedPath(), basePath), "/")
+	for _, segment := range strings.Split(relativePath, "/") {
+		if segment == "" || segment == "." || segment == ".." {
+			return nil, fmt.Errorf("%w: %q", api.ErrInvalidPathSegment, segment)
+		}
+	}
+	return d.client.Do(request)
 }
