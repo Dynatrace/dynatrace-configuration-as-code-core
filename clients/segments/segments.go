@@ -32,7 +32,6 @@ const endpointPath = "platform/storage/filter-segments/v1/filter-segments"
 const resource = "segments"
 const urlCreationErrMsg = "failed to construct URL"
 
-var basePath = url.URL{Path: endpointPath}
 var idValidationErr = api.ValidationError{Resource: resource, Field: "id", Reason: "is empty"}
 
 func NewClient(client *rest.Client) *Client {
@@ -44,7 +43,7 @@ type Client struct {
 }
 
 func (c Client) List(ctx context.Context) (api.Response, error) {
-	path := basePath.String() + ":lean"
+	path := endpointPath + ":lean"
 	resp, err := c.restClient.GET(ctx, path, rest.RequestOptions{
 		QueryParams: url.Values{"add-fields": []string{"EXTERNALID"}},
 	})
