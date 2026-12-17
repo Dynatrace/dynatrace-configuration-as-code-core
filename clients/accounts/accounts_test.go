@@ -25,6 +25,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/dynatrace/dynatrace-configuration-as-code-core/api"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/api/rest"
 	"github.com/dynatrace/dynatrace-configuration-as-code-core/clients/accounts"
 	accountmanagement "github.com/dynatrace/dynatrace-configuration-as-code-core/gen/account_management"
@@ -46,4 +47,64 @@ func TestNewClient(t *testing.T) {
 	assert.NotNil(t, resp)
 	require.NoError(t, err)
 	assert.Equal(t, &accountmanagement.IpConfigDto{Enabled: true, AllowWebhookOverride: true, AdditionalProperties: map[string]any{}}, data)
+}
+
+func TestNewClient_RejectsIDThatIsNotASinglePathSegment(t *testing.T) {
+	tests := []struct {
+		name          string
+		groupUUID     string
+		expectedError string
+	}{
+		{name: "empty", groupUUID: "", expectedError: `invalid path segment: ""`},
+		{name: "current directory", groupUUID: ".", expectedError: `invalid path segment: "."`},
+		{name: "parent directory", groupUUID: "..", expectedError: `invalid path segment: ".."`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Fail(t, "unexpected request", r.URL.EscapedPath())
+			}))
+			defer server.Close()
+			serverURL, _ := url.Parse(server.URL)
+			client := accounts.NewClient(rest.NewClient(serverURL, server.Client()))
+
+			resp, err := client.GroupManagementAPI.DeleteGroup(t.Context(), "account-uuid", tt.groupUUID).Execute()
+
+			assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+			assert.EqualError(t, err, tt.expectedError)
+			assert.Nil(t, resp)
+		})
+	}
+}
+
+func TestNewClient_SendsIDContainingSlashAsEscapedSegment(t *testing.T) {
+	var receivedPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		receivedPath = r.URL.EscapedPath()
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	serverURL, _ := url.Parse(server.URL)
+	client := accounts.NewClient(rest.NewClient(serverURL, server.Client()))
+
+	_, err := client.GroupManagementAPI.DeleteGroup(t.Context(), "account-uuid", "../other").Execute()
+
+	assert.NoError(t, err)
+	assert.Equal(t, "/iam/v1/accounts/account-uuid/groups/..%2Fother", receivedPath)
+}
+
+func TestNewClient_SendsRequestWhenBaseURLHasTrailingSlash(t *testing.T) {
+	var receivedPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		receivedPath = r.URL.EscapedPath()
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	serverURL, _ := url.Parse(server.URL + "/")
+	client := accounts.NewClient(rest.NewClient(serverURL, server.Client()))
+
+	_, err := client.GroupManagementAPI.DeleteGroup(t.Context(), "account-uuid", "group-uuid").Execute()
+
+	assert.NoError(t, err)
+	assert.Equal(t, "//iam/v1/accounts/account-uuid/groups/group-uuid", receivedPath)
 }
