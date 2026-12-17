@@ -206,6 +206,16 @@ func TestGet(t *testing.T) {
 
 	})
 
+	t.Run("errors if called with parent directory ID", func(t *testing.T) {
+		client := directshares.NewClient(&rest.Client{})
+
+		actual, err := client.Get(t.Context(), "..")
+
+		assert.Empty(t, actual)
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource direct-shares: failed to construct URL. invalid path segment: ".."`)
+	})
+
 	t.Run("errors if direct share with ID doesn't exist on server", func(t *testing.T) {
 		errorResponse := `{
   "error": {
@@ -302,6 +312,16 @@ func TestGetRecipients(t *testing.T) {
 
 		assert.Empty(t, resp)
 		require.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
+	})
+
+	t.Run("errors if called with parent directory ID", func(t *testing.T) {
+		client := directshares.NewClient(&rest.Client{})
+
+		resp, err := client.GetRecipients(t.Context(), "..")
+
+		assert.Empty(t, resp)
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource direct-shares: failed to construct URL. invalid path segment: ".."`)
 	})
 
 	t.Run("errors if can't execute all calls successfully", func(t *testing.T) {
@@ -424,6 +444,15 @@ func TestAddRecipients(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
 	})
 
+	t.Run("errors if called with parent directory ID", func(t *testing.T) {
+		client := directshares.NewClient(&rest.Client{})
+
+		err := client.AddRecipients(t.Context(), "..", []byte(`{}`))
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource direct-shares: failed to construct URL. invalid path segment: ".."`)
+	})
+
 	t.Run("errors if server returns an error", func(t *testing.T) {
 		errorResponse := `{
   "error": {
@@ -490,6 +519,15 @@ func TestRemoveRecipients(t *testing.T) {
 		err := client.RemoveRecipients(t.Context(), "", []byte(`{}`))
 
 		require.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
+	})
+
+	t.Run("errors if called with parent directory ID", func(t *testing.T) {
+		client := directshares.NewClient(&rest.Client{})
+
+		err := client.RemoveRecipients(t.Context(), "..", []byte(`{}`))
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource direct-shares: failed to construct URL. invalid path segment: ".."`)
 	})
 
 	t.Run("errors if server returns an error", func(t *testing.T) {
@@ -626,6 +664,15 @@ func TestDelete(t *testing.T) {
 		err := client.Delete(t.Context(), "")
 
 		require.ErrorIs(t, err, api.ValidationError{Resource: "direct-shares", Field: "id", Reason: "is empty"})
+	})
+
+	t.Run("errors if called with parent directory ID", func(t *testing.T) {
+		client := directshares.NewClient(&rest.Client{})
+
+		err := client.Delete(t.Context(), "..")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource direct-shares: failed to construct URL. invalid path segment: ".."`)
 	})
 
 	t.Run("errors if direct share with ID doesn't exist on server", func(t *testing.T) {

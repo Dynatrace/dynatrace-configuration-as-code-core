@@ -77,6 +77,19 @@ const (
 )
 
 func TestGet(t *testing.T) {
+	t.Run("parent directory bucket name returns error and sends no request", func(t *testing.T) {
+		server := httptest.NewServer(testutils.NoCallsMux(t))
+		defer server.Close()
+
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
+
+		resp, err := client.Get(t.Context(), "..")
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource buckets: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("successfully fetch a bucket", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
@@ -241,6 +254,19 @@ func TestDelete(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "buckets", Field: "bucketName", Reason: "is empty"})
 	})
 
+	t.Run("parent directory bucket name returns error and sends no request", func(t *testing.T) {
+		server := httptest.NewServer(testutils.NoCallsMux(t))
+		defer server.Close()
+
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
+
+		resp, err := client.Delete(t.Context(), "..")
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource buckets: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("delete bucket - OK", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("DELETE "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {
@@ -346,6 +372,19 @@ func TestCreate(t *testing.T) {
 }
 
 func TestUpdate(t *testing.T) {
+	t.Run("parent directory bucket name returns error and sends no request", func(t *testing.T) {
+		server := httptest.NewServer(testutils.NoCallsMux(t))
+		defer server.Close()
+
+		u, _ := url.Parse(server.URL)
+		client := buckets.NewClient(rest.NewClient(u, server.Client()))
+
+		resp, err := client.Update(t.Context(), "..", []byte("{}"))
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource buckets: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("returns an error when update fails", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET "+bucketPattern, func(w http.ResponseWriter, r *http.Request) {

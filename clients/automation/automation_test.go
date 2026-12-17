@@ -77,6 +77,24 @@ func TestAutomationClient_Get(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "automation workflows", Field: "id", Reason: "is empty"})
 	})
 
+	t.Run("Get - parent directory ID returns error and sends no request", func(t *testing.T) {
+		client := automation.NewClient(&rest.Client{})
+
+		resp, err := client.Get(t.Context(), automation.Workflows, "..")
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource automation workflows: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
+	t.Run("Get - parent directory ID for resource without custom get path returns error and sends no request", func(t *testing.T) {
+		client := automation.NewClient(&rest.Client{})
+
+		resp, err := client.Get(t.Context(), automation.BusinessCalendars, "..")
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource automation business calendars: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("GET - OK", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET "+workflowPath, func(w http.ResponseWriter, r *http.Request) {
@@ -193,6 +211,15 @@ func TestAutomationClient_Update(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "automation workflows", Field: "id", Reason: "is empty"})
 	})
 
+	t.Run("Update - parent directory ID returns error and sends no request", func(t *testing.T) {
+		client := automation.NewClient(&rest.Client{})
+
+		resp, err := client.Update(t.Context(), automation.Workflows, "..", []byte(payload))
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource automation workflows: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("Update  - try with adminAccess -if fails try without - OK", func(t *testing.T) {
 		calls := 0
 		mux := http.NewServeMux()
@@ -260,6 +287,15 @@ func TestAutomationClient_Delete(t *testing.T) {
 		resp, err := client.Delete(t.Context(), automation.BusinessCalendars, "")
 		assert.Zero(t, resp)
 		require.ErrorIs(t, err, api.ValidationError{Resource: "automation business calendars", Field: "id", Reason: "is empty"})
+	})
+
+	t.Run("Delete - parent directory ID returns error and sends no request", func(t *testing.T) {
+		client := automation.NewClient(&rest.Client{})
+
+		resp, err := client.Delete(t.Context(), automation.BusinessCalendars, "..")
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource automation business calendars: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
 	})
 
 	t.Run("Delete - HTTP Call fails", func(t *testing.T) {

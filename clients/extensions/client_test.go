@@ -204,6 +204,16 @@ func TestListExtensionVersions(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
 	})
 
+	t.Run("errors if called with parent directory extension name", func(t *testing.T) {
+		client := extensions.NewClient(&rest.Client{})
+
+		resp, err := client.ListExtensionVersions(t.Context(), "..")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource extensions: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("errors if can't execute all calls successfully", func(t *testing.T) {
 		apiResponse1 := `{
   "totalCount": 2,
@@ -337,6 +347,16 @@ func TestListMonitoringConfigurations(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
 	})
 
+	t.Run("errors if called with parent directory extension name", func(t *testing.T) {
+		client := extensions.NewClient(&rest.Client{})
+
+		resp, err := client.ListMonitoringConfigurations(t.Context(), "..", "")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource monitoring-configurations: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("errors if can't execute all calls successfully", func(t *testing.T) {
 		apiResponse1 := `{
   "totalCount": 2,
@@ -413,6 +433,16 @@ func TestGetEnvironmentConfiguration(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
 	})
 
+	t.Run("errors if called with parent directory extension name", func(t *testing.T) {
+		client := extensions.NewClient(&rest.Client{})
+
+		resp, err := client.GetEnvironmentConfiguration(t.Context(), "..")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource environment-configuration: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("errors if extension doesn't exist on server", func(t *testing.T) {
 		errorResponse := `{
   "error": {
@@ -482,6 +512,26 @@ func TestGetMonitoringConfiguration(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "monitoring-configurations", Field: "configuration-id", Reason: "is empty"})
 	})
 
+	t.Run("errors if called with parent directory extension name", func(t *testing.T) {
+		client := extensions.NewClient(&rest.Client{})
+
+		resp, err := client.GetMonitoringConfiguration(t.Context(), "..", "config-id-1")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id config-id-1 in resource monitoring-configurations: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
+	t.Run("errors if called with parent directory configuration ID", func(t *testing.T) {
+		client := extensions.NewClient(&rest.Client{})
+
+		resp, err := client.GetMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "..")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource monitoring-configurations: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("errors if monitoring configuration with ID doesn't exist on server", func(t *testing.T) {
 		errorResponse := `{
   "error": {
@@ -541,6 +591,16 @@ func TestCreateMonitoringConfiguration(t *testing.T) {
 
 		assert.Empty(t, resp)
 		require.ErrorIs(t, err, api.ValidationError{Resource: "extensions", Field: "extension-name", Reason: "is empty"})
+	})
+
+	t.Run("errors if called with parent directory extension name", func(t *testing.T) {
+		client := extensions.NewClient(&rest.Client{})
+
+		resp, err := client.CreateMonitoringConfiguration(t.Context(), "..", nil)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource monitoring-configurations: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
 	})
 
 	t.Run("errors if server returns an error", func(t *testing.T) {
@@ -613,6 +673,16 @@ func TestUpdateMonitoringConfiguration(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "monitoring-configurations", Field: "configuration-id", Reason: "is empty"})
 	})
 
+	t.Run("errors if called with parent directory configuration ID", func(t *testing.T) {
+		client := extensions.NewClient(&rest.Client{})
+
+		resp, err := client.UpdateMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "..", nil)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource monitoring-configurations: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("errors if server returns an error", func(t *testing.T) {
 		errorResponse := `{
   "error": {
@@ -673,6 +743,15 @@ func TestDeleteMonitoringConfiguration(t *testing.T) {
 		err := client.DeleteMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "")
 
 		require.ErrorIs(t, err, api.ValidationError{Resource: "monitoring-configurations", Field: "configuration-id", Reason: "is empty"})
+	})
+
+	t.Run("errors if called with parent directory configuration ID", func(t *testing.T) {
+		client := extensions.NewClient(&rest.Client{})
+
+		err := client.DeleteMonitoringConfiguration(t.Context(), "com.dynatrace.extension.foo", "..")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource monitoring-configurations: failed to construct URL. invalid path segment: ".."`)
 	})
 
 	t.Run("errors if monitoring configuration with ID doesn't exist on server", func(t *testing.T) {
