@@ -238,6 +238,16 @@ func TestGet(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "credential-vault", Field: "ID", Reason: "is empty"})
 	})
 
+	t.Run("errors if called with parent directory ID", func(t *testing.T) {
+		client := credentialvault.NewClient(&rest.Client{})
+
+		resp, err := client.Get(t.Context(), "..")
+
+		assert.Empty(t, resp)
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource credential-vault: failed to construct URL. invalid path segment: ".."`)
+	})
+
 	t.Run("errors if credential vault entry with ID doesn't exist on server", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET "+entriesPath+"/false_ID", func(w http.ResponseWriter, r *http.Request) {
@@ -337,6 +347,16 @@ func TestUpdate(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "credential-vault", Field: "ID", Reason: "is empty"})
 	})
 
+	t.Run("errors if called with parent directory ID", func(t *testing.T) {
+		client := credentialvault.NewClient(&rest.Client{})
+
+		resp, err := client.Update(t.Context(), "..", []byte(given))
+
+		assert.Empty(t, resp)
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource credential-vault: failed to construct URL. invalid path segment: ".."`)
+	})
+
 	t.Run("errors if server returns an error", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("PUT "+entriesPath+"/false_ID", func(w http.ResponseWriter, r *http.Request) {
@@ -382,6 +402,16 @@ func TestDelete(t *testing.T) {
 		_, err := client.Delete(t.Context(), "")
 
 		require.ErrorIs(t, err, api.ValidationError{Resource: "credential-vault", Field: "ID", Reason: "is empty"})
+	})
+
+	t.Run("errors if called with parent directory ID", func(t *testing.T) {
+		client := credentialvault.NewClient(&rest.Client{})
+
+		resp, err := client.Delete(t.Context(), "..")
+
+		assert.Empty(t, resp)
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource credential-vault: failed to construct URL. invalid path segment: ".."`)
 	})
 
 	t.Run("errors if credential vault entry with ID doesn't exist on server", func(t *testing.T) {

@@ -193,6 +193,7 @@ func TestGet(t *testing.T) {
 		actual, err := client.Get(t.Context(), "../../other/resource")
 
 		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id ../../other/resource in resource slo: failed to construct URL. invalid path segment: "../../other/resource"`)
 		assert.Empty(t, actual)
 	})
 
@@ -314,6 +315,16 @@ func TestUpdate(t *testing.T) {
 		assert.Empty(t, actual)
 	})
 
+	t.Run("when called with a parent directory id, returns an error without sending a request", func(t *testing.T) {
+		client := slo.NewClient(&rest.Client{})
+
+		actual, err := client.Update(t.Context(), "..", nil)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource slo: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, actual)
+	})
+
 	t.Run("successful update of SLO with given payload", func(t *testing.T) {
 		getResponse := `
 {
@@ -409,6 +420,16 @@ func TestDelete(t *testing.T) {
 		actual, err := client.Delete(t.Context(), "")
 
 		require.Error(t, err)
+		assert.Empty(t, actual)
+	})
+
+	t.Run("when called with a parent directory id, returns an error without sending a request", func(t *testing.T) {
+		client := slo.NewClient(&rest.Client{})
+
+		actual, err := client.Delete(t.Context(), "..")
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource slo: failed to construct URL. invalid path segment: ".."`)
 		assert.Empty(t, actual)
 	})
 

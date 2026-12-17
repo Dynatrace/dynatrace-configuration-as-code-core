@@ -108,6 +108,15 @@ This is the document content`
 		require.ErrorIs(t, err, api.ValidationError{Resource: "documents", Field: "id", Reason: "is empty"})
 	})
 
+	t.Run("Get - parent directory id", func(t *testing.T) {
+		client := newClient(t, testutils.NoCallsMux(t))
+
+		resp, err := client.Get(t.Context(), "..")
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource documents: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("GET - OK", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc(getPath, func(w http.ResponseWriter, r *http.Request) {
@@ -297,6 +306,22 @@ func TestDocumentClient_Create(t *testing.T) {
 		assert.JSONEq(t, expected, string(res.Data))
 	})
 
+	t.Run("create call returns parent directory id", func(t *testing.T) {
+		mux := testutils.NoCallsMux(t)
+		mux.HandleFunc("POST "+documentsPath, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"id": "..", "name": "name", "type": "notebook", "isPrivate": true, "version": 1}`))
+		})
+		client := newClient(t, mux)
+
+		res, err := client.Create(t.Context(), documents.Metadata{Name: "name", ID: "extID", Type: documents.Notebook}, []byte("this is the content"))
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, "invalid request with id .. in resource documents: failed to construct URL. invalid path segment: \"..\"\n"+
+			"invalid request with id .. in resource documents: failed to construct URL. invalid path segment: \"..\"")
+		assert.Empty(t, res)
+	})
+
 	t.Run("create call returns invalid response body", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("POST "+documentsPath, func(w http.ResponseWriter, r *http.Request) {
@@ -475,6 +500,15 @@ This is the document content
 		resp, err := client.Update(t.Context(), documents.Metadata{ID: "", Name: "my-dashboard", IsPrivate: true, Type: documents.Dashboard}, []byte(documentContent))
 		assert.Zero(t, resp)
 		require.ErrorIs(t, err, api.ValidationError{Resource: "documents", Field: "id", Reason: "is empty"})
+	})
+
+	t.Run("Update - parent directory id", func(t *testing.T) {
+		client := newClient(t, testutils.NoCallsMux(t))
+
+		resp, err := client.Update(t.Context(), documents.Metadata{ID: "..", Name: "my-dashboard", IsPrivate: true, Type: documents.Dashboard}, []byte(documentContent))
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource documents: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
 	})
 
 	t.Run("Update - Document not found", func(t *testing.T) {
@@ -811,6 +845,15 @@ This is the document content
 		resp, err := client.Delete(t.Context(), "")
 		assert.Zero(t, resp)
 		require.ErrorIs(t, err, api.ValidationError{Resource: "documents", Field: "id", Reason: "is empty"})
+	})
+
+	t.Run("Delete - parent directory id", func(t *testing.T) {
+		client := newClient(t, testutils.NoCallsMux(t))
+
+		resp, err := client.Delete(t.Context(), "..")
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource documents: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
 	})
 
 	t.Run("Delete - OK", func(t *testing.T) {

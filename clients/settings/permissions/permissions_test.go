@@ -47,6 +47,16 @@ func TestClient_GetAllAccessors(t *testing.T) {
 		assert.Empty(t, actual)
 	})
 
+	t.Run("when called with parent directory id parameter, returns an error", func(t *testing.T) {
+		client := permissions.NewClient(&rest.Client{})
+
+		resp, err := client.GetAllAccessors(t.Context(), "..", true)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource settings permissions: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("successfully requesting all permissions for requested objectID", func(t *testing.T) {
 		getResponse := `{
 					"accessors": [
@@ -174,6 +184,16 @@ func TestClient_GetAllUsersAccessor(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
 	})
 
+	t.Run("when called with parent directory id parameter, returns an error", func(t *testing.T) {
+		client := permissions.NewClient(&rest.Client{})
+
+		resp, err := client.GetAllUsersAccessor(t.Context(), "..", true)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource settings permissions: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("successfully requesting all-user permissions for requested objectID", func(t *testing.T) {
 		getResponse := `{"permissions": ["r","w"],"accessor": {"type": "all-users"}}`
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -290,6 +310,26 @@ func TestClient_GetAccessor(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "accessorID", Reason: "is empty"})
 	})
 
+	t.Run("when called with parent directory object id parameter, returns an error", func(t *testing.T) {
+		client := permissions.NewClient(&rest.Client{})
+
+		resp, err := client.GetAccessor(t.Context(), "..", "user", "user-id", true)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource settings permissions: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
+	t.Run("when called with parent directory accessor id parameter, returns an error", func(t *testing.T) {
+		client := permissions.NewClient(&rest.Client{})
+
+		resp, err := client.GetAccessor(t.Context(), "my-object-id", "group", "..", true)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id my-object-id in resource settings permissions: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("successfully requesting group permissions for requested objectID and groupID", func(t *testing.T) {
 		getResponse := `{"permissions": ["r"],"accessor": {"type": "group","id": "4c75c5cb-4f85-4a49-811a-cdf9ae55fd4e"}},`
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -386,6 +426,16 @@ func TestClient_Create(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
 	})
 
+	t.Run("when called with parent directory id parameter, returns an error", func(t *testing.T) {
+		client := permissions.NewClient(&rest.Client{})
+
+		resp, err := client.Create(t.Context(), "..", true, nil)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource settings permissions: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("successful creation of settings object permission with given payload", func(t *testing.T) {
 		given := `{"accessor": {"id": "03c7e839-ee7e-4023-b5db-6da0dc9697bc","type": "user"},"permissions": ["r"]}`
 
@@ -455,6 +505,16 @@ func TestClient_UpdateAllUsersAccessor(t *testing.T) {
 		require.Error(t, err)
 
 		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
+	})
+
+	t.Run("when called with parent directory object id parameter, returns an error", func(t *testing.T) {
+		client := permissions.NewClient(&rest.Client{})
+
+		resp, err := client.UpdateAllUsersAccessor(t.Context(), "..", true, nil)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource settings permissions: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
 	})
 
 	t.Run("successful permission update for settings object with given payload", func(t *testing.T) {
@@ -579,6 +639,16 @@ func TestClient_UpdateAccessor(t *testing.T) {
 		require.Error(t, err)
 
 		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "accessorID", Reason: "is empty"})
+	})
+
+	t.Run("when called with parent directory object id parameter, returns an error", func(t *testing.T) {
+		client := permissions.NewClient(&rest.Client{})
+
+		resp, err := client.UpdateAccessor(t.Context(), "..", "user", "user-id", true, nil)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource settings permissions: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
 	})
 
 	t.Run("successful permission update for settings object with given payload", func(t *testing.T) {
@@ -709,6 +779,16 @@ func TestClient_DeleteAccessor(t *testing.T) {
 		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "accessorID", Reason: "is empty"})
 	})
 
+	t.Run("when called with parent directory object id parameter, returns an error", func(t *testing.T) {
+		client := permissions.NewClient(&rest.Client{})
+
+		resp, err := client.DeleteAccessor(t.Context(), "..", "user", "user-id", true)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource settings permissions: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
+	})
+
 	t.Run("successfully deleted permissions for settings object", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			assert.Equal(t, request.URL.Query().Get("adminAccess"), "true")
@@ -804,6 +884,16 @@ func TestClient_DeleteAllUsersAccessor(t *testing.T) {
 		require.Error(t, err)
 
 		require.ErrorIs(t, err, api.ValidationError{Resource: "settings permissions", Field: "objectID", Reason: "is empty"})
+	})
+
+	t.Run("when called with parent directory object id parameter, returns an error", func(t *testing.T) {
+		client := permissions.NewClient(&rest.Client{})
+
+		resp, err := client.DeleteAllUsersAccessor(t.Context(), "..", true)
+
+		assert.ErrorIs(t, err, api.ErrInvalidPathSegment)
+		assert.EqualError(t, err, `invalid request with id .. in resource settings permissions: failed to construct URL. invalid path segment: ".."`)
+		assert.Empty(t, resp)
 	})
 
 	t.Run("successfully deleted permissions for settings object", func(t *testing.T) {
