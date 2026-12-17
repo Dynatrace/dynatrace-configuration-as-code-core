@@ -39,6 +39,7 @@ Go library module (`github.com/dynatrace/dynatrace-configuration-as-code-core`) 
 - `.golangci.yaml` enables many linters (`errorlint`, `noctx`, `bodyclose`, `gosec`, `gocognit`, `godox`, ...). `godox` flags TODO/FIXME comments, so do not leave unscoped ones.
 - Build and test packages (`./clients/slo/...`), not single files. A package may consist of several source files, each with its own `_test.go` (see `clients/documents`).
 - Client pattern: `NewClient(*rest.Client)`, a package-level `endpointPath` constant, results as `api.Response` / `api.APIError`. Payloads are generally passed through as raw bytes; only some clients (buckets, documents, ...) interpret them. Register new clients in `clients/factory.go` and cover them in `factory_test.go`. Use `clients/slo` as a small template.
+- Build request paths containing caller-supplied values (IDs, names) with `api.JoinPath`, never with `url.JoinPath`, `url.URL.JoinPath`, string concatenation or `fmt.Sprintf`. It rejects values that would not stay a single path segment (`..`, `/`, ...), which would otherwise retarget the request to another endpoint. Wrap its error in an `api.RuntimeError` and cover a `..` ID with a test for each method.
 - Sensitive values (tokens, secrets) must never be logged.
 
 ## Comments and documentation
