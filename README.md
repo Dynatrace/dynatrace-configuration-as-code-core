@@ -155,6 +155,7 @@ The library uses [slog](https://pkg.go.dev/log/slog).
 If you want to keep track or just log all HTTP requests/responses happening as part of the execution of the clients, you can implement an `HTTPListener` and attach it to the client.
 All you need to do is implement a custom callback function and pass the `HTTPListener` when constructing a client.
 The underlying `rest.Client` will then call your callback function with information about each HTTP request or response.
+The callback receives copies in which header values are replaced by `rest.RedactedHeaderValue`, including in the requests and responses linked from them: every request header except `Accept`, `Accept-Encoding`, `Content-Encoding`, `Content-Length`, `Content-Type` and `User-Agent`, and the `Set-Cookie` response header.
 
 For example, in order to just print out all HTTP requests that are happening under the hood you can do the following:
 
