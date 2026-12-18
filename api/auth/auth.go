@@ -18,7 +18,10 @@ package auth
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
@@ -26,11 +29,14 @@ import (
 
 const DynatraceSSOTokenURL = "https://sso.dynatrace.com/sso/oauth2/token" //nolint:gosec
 
+// ErrCrossOriginRedirect is returned when a request is redirected to another scheme or host, as following it would send the credentials there.
+var ErrCrossOriginRedirect = errors.New("cross-origin redirect")
+
 // NewAPITokenClient creates a new [http.Client] that sets the Authentication header to use [Dynatrace API tokens].
 //
 // [Dynatrace API tokens]: https://docs.dynatrace.com/docs/discover-dynatrace/references/dynatrace-api/basics/dynatrace-api-authentication
 func NewAPITokenClient(ctx context.Context, apiToken string) *http.Client {
-	return oauth2.NewClient(ctx, oauth2.StaticTokenSource(&oauth2.Token{TokenType: "Api-Token", AccessToken: apiToken}))
+	return NewTokenSourceClient(ctx, oauth2.StaticTokenSource(&oauth2.Token{TokenType: "Api-Token", AccessToken: apiToken}))
 }
 
 // NewPlatformTokenClient creates a new [http.Client] that sets the Authentication header to use [Dynatrace platform tokens].
@@ -42,7 +48,7 @@ func NewPlatformTokenClient(ctx context.Context, platformToken string) *http.Cli
 
 // NewTokenSourceClient creates a new [http.Client] using the given [oauth2.TokenSource].
 func NewTokenSourceClient(ctx context.Context, tokenSource oauth2.TokenSource) *http.Client {
-	return oauth2.NewClient(ctx, tokenSource)
+	return withSameOriginRedirects(oauth2.NewClient(ctx, tokenSource))
 }
 
 // NewOAuthClient creates a new [http.Client] with OAuth2 client credentials authentication.
@@ -55,5 +61,30 @@ func NewOAuthClient(ctx context.Context, credentials *clientcredentials.Config) 
 		credentials.TokenURL = DynatraceSSOTokenURL
 	}
 
-	return credentials.Client(ctx)
+	return withSameOriginRedirects(credentials.Client(ctx))
+}
+
+// Replacing the default policy drops its documented limit of 10 redirects (see [http.Client.CheckRedirect]), so it is kept here.
+const maxRedirects = 10
+
+var errTooManyRedirects = fmt.Errorf("stopped after %d redirects", maxRedirects)
+
+// The oauth2 transport sets the Authorization header on every hop, so net/http's stripping of
+// credentials on cross-domain redirects never applies; the client must refuse such redirects itself.
+func withSameOriginRedirects(client *http.Client) *http.Client {
+	clientCopy := *client
+	clientCopy.CheckRedirect = rejectCrossOriginRedirect
+	return &clientCopy
+}
+
+func rejectCrossOriginRedirect(request *http.Request, via []*http.Request) error {
+	if len(via) >= maxRedirects {
+		return errTooManyRedirects
+	}
+
+	original := via[0].URL
+	if request.URL.Scheme != original.Scheme || !strings.EqualFold(request.URL.Host, original.Host) {
+		return fmt.Errorf("refusing to follow redirect from %s://%s to %s://%s: %w", original.Scheme, original.Host, request.URL.Scheme, request.URL.Host, ErrCrossOriginRedirect)
+	}
+	return nil
 }
