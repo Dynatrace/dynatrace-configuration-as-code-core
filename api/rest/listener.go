@@ -16,8 +16,18 @@ package rest
 
 import (
 	"net/http"
+	"slices"
 	"time"
 )
+
+// RedactedHeaderValue replaces the value of every redacted header in what an [HTTPListener] receives.
+const RedactedHeaderValue = "REDACTED"
+
+// Request headers may carry credentials under any name, so only these keep their value.
+var visibleRequestHeaders = []string{"Accept", "Accept-Encoding", "Content-Encoding", "Content-Length", "Content-Type", "User-Agent"}
+
+// Response headers are rarely secret and include useful rate-limit and tracing details, so only these are redacted.
+var redactedResponseHeaders = []string{"Set-Cookie"}
 
 // RequestResponse represents a recorded HTTP request and response.
 type RequestResponse struct {
@@ -52,6 +62,8 @@ func (r *RequestResponse) IsResponse() (*http.Response, bool) {
 
 // HTTPListener is a struct that can be used to listen for HTTP requests and responses
 // and invoke a user-defined callback function.
+// The callback receives copies in which every request header except a few harmless ones (such as Content-Type
+// and User-Agent), and the Set-Cookie response header, are set to [RedactedHeaderValue].
 type HTTPListener struct {
 	Callback func(response RequestResponse)
 }
@@ -60,7 +72,7 @@ type HTTPListener struct {
 // It invokes the user-defined callback function with the request information.
 func (r *HTTPListener) onRequest(id string, req *http.Request) {
 	if r != nil {
-		r.Callback(RequestResponse{ID: id, Timestamp: time.Now(), Request: req})
+		r.Callback(RequestResponse{ID: id, Timestamp: time.Now(), Request: redactRequest(req)})
 	}
 }
 
@@ -68,7 +80,39 @@ func (r *HTTPListener) onRequest(id string, req *http.Request) {
 // It invokes the user-defined callback function with the response information.
 func (r *HTTPListener) onResponse(id string, resp *http.Response, err error) {
 	if r != nil {
-		reqResp := RequestResponse{ID: id, Timestamp: time.Now(), Response: resp, Error: err}
+		reqResp := RequestResponse{ID: id, Timestamp: time.Now(), Response: redactResponse(resp), Error: err}
 		r.Callback(reqResp)
 	}
+}
+
+func redactRequest(req *http.Request) *http.Request {
+	if req == nil {
+		return nil
+	}
+	redacted := req.Clone(req.Context())
+	redacted.Header = redactHeader(req.Header, func(key string) bool { return !slices.Contains(visibleRequestHeaders, key) })
+	redacted.Response = redactResponse(req.Response)
+	return redacted
+}
+
+// The response's request is the one the transport actually sent, so it carries the Authorization header
+// that an authenticating transport such as oauth2's added; on redirects, it links back to the previous hops.
+func redactResponse(resp *http.Response) *http.Response {
+	if resp == nil {
+		return nil
+	}
+	redacted := *resp
+	redacted.Header = redactHeader(resp.Header, func(key string) bool { return slices.Contains(redactedResponseHeaders, key) })
+	redacted.Request = redactRequest(resp.Request)
+	return &redacted
+}
+
+func redactHeader(header http.Header, isRedacted func(canonicalKey string) bool) http.Header {
+	redacted := header.Clone()
+	for key, values := range redacted {
+		if isRedacted(http.CanonicalHeaderKey(key)) {
+			redacted[key] = slices.Repeat([]string{RedactedHeaderValue}, len(values))
+		}
+	}
+	return redacted
 }
