@@ -32,6 +32,7 @@ Platform clients are designed to interact with Dynatrace platform APIs.
 
 Ensure that you are using the correct environment URL, which must include `.apps.dynatrace.com`.
 Authentication can be handled using OAuth, a platform token, or a source of platform tokens.
+Authenticated clients follow redirects only within the same scheme and host; a redirect to another origin fails with `auth.ErrCrossOriginRedirect` so the credentials are never sent there.
 ```go
 // create the factory
 ctx := context.TODO()
