@@ -15,6 +15,7 @@ Go library module (`github.com/dynatrace/dynatrace-configuration-as-code-core`) 
 |------|---------|
 | `api/` | Shared API types (`api.Response`, `api.APIError`, `DecodeJSON`) |
 | `api/rest/` | Extended REST client (retry, rate limiting, concurrency limits, listeners/logging) |
+| `api/secret/` | Masking of secret values in JSON payloads |
 | `api/auth/` | Creation of authenticated REST clients (OAuth, platform token) |
 | `api/testutils/` | OAuth mock server for tests |
 | `clients/` | One sub-package per Dynatrace API (`buckets`, `documents`, `segments`, `slo`, `automation`, `accounts`, `synthetic`, `extensions`, ...) |

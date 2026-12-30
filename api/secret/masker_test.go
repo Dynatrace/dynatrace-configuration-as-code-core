@@ -1,0 +1,167 @@
+// @license
+// Copyright 2026 Dynatrace LLC
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package secret_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/dynatrace/dynatrace-configuration-as-code-core/api/secret"
+)
+
+func TestMask(t *testing.T) {
+	keys := []string{"searchkey1", "searchkey2", "searchkey3"}
+
+	tests := []struct {
+		name    string
+		jsonStr string
+		want    string
+	}{
+		{
+			name:    "Masking field string value",
+			jsonStr: `{"searchKey1":"1234","username":"user1"}`,
+			want:    `{"searchKey1":"########","username":"user1"}`,
+		},
+		{
+			name:    "Masking nested field value",
+			jsonStr: `{"user":{"searchKey1":"1234","username":"user1"}}`,
+			want:    `{"user":{"searchKey1":"########","username":"user1"}}`,
+		},
+		{
+			name:    "Masking strings in matching nested complex field value",
+			jsonStr: `{"user":{"searchKey1":{"user":{"searchKey1":"1234","username":"user1"}},"username":"user1"}}`,
+			want:    `{"user":{"searchKey1":{"user":{"searchKey1":"########","username":"########"}},"username":"user1"}}`,
+		},
+		{
+			name:    "Masking multiple values",
+			jsonStr: `{"searchKey1":"1234","user":{"searchKey2":{"user":{"searchKey3":"1234","username":"user1"}}}}`,
+			want:    `{"searchKey1":"########","user":{"searchKey2":{"user":{"searchKey3":"########","username":"########"}}}}`,
+		},
+		{
+			name:    "Masking field value with JSON Array",
+			jsonStr: `[{"searchKey1":"1234","username":"user1"}]`,
+			want:    `[{"searchKey1":"########","username":"user1"}]`,
+		},
+		{
+			name:    "Masking objects within an array only where the key matches",
+			jsonStr: `{"items":[{"searchKey1":"a"},{"name":"b"}]}`,
+			want:    `{"items":[{"searchKey1":"########"},{"name":"b"}]}`,
+		},
+		{
+			name:    "Masking field values, bool and numbers are not masked",
+			jsonStr: `{"searchKey1":true,"searchKey2":2}`,
+			want:    `{"searchKey1":true,"searchKey2":2}`,
+		},
+		{
+			name:    "Masking field values, null is not masked",
+			jsonStr: `{"searchKey1":null}`,
+			want:    `{"searchKey1":null}`,
+		},
+		{
+			name:    "Masking string array field values",
+			jsonStr: `{"searchKey1":["abc","def"]}`,
+			want:    `{"searchKey1":["########","########"]}`,
+		},
+		{
+			name:    "Masking strings in nested arrays and objects below a matching key",
+			jsonStr: `{"searchKey1":[["a",1],[{"x":"b","n":true,"z":null}]]}`,
+			want:    `{"searchKey1":[["########",1],[{"n":true,"x":"########","z":null}]]}`,
+		},
+		{
+			name:    "Masking strings in arrays of an object below a matching key",
+			jsonStr: `{"searchKey1":{"list":["a","b"],"id":"c"}}`,
+			want:    `{"searchKey1":{"id":"########","list":["########","########"]}}`,
+		},
+		{
+			name:    "Masking primitive json",
+			jsonStr: `0`,
+			want:    `0`,
+		},
+		{
+			name:    "Masking primitive json with key word",
+			jsonStr: `"searchKey1"`,
+			want:    `"searchKey1"`,
+		},
+		{
+			name:    "Masking with invalid json",
+			jsonStr: `"searchKey1" :`,
+			want:    `"NON-JSON CONTENT"`,
+		},
+		{
+			name:    "Invalid json without matching key is returned unchanged",
+			jsonStr: `{"username": `,
+			want:    `{"username": `,
+		},
+		{
+			name:    "Masking with empty json",
+			jsonStr: ``,
+			want:    ``,
+		},
+		{
+			name:    "Masking with whitespace before colon",
+			jsonStr: `{"searchKey1"  :  "1234"}`,
+			want:    `{"searchKey1":"########"}`,
+		},
+		{
+			name:    "Masking of values with keys contains a masking key",
+			jsonStr: `{"searchKey1Plus":"1234"}`,
+			want:    `{"searchKey1Plus":"########"}`,
+		},
+		{
+			name:    "Masking of values with keys regardless of case",
+			jsonStr: `{"SEARCHKEY1":"1234","SearchKey2Plus":"5678"}`,
+			want:    `{"SEARCHKEY1":"########","SearchKey2Plus":"########"}`,
+		},
+		{
+			name:    "Masking of complex values with keys regardless of case",
+			jsonStr: `{"SEARCHKEY1":{"id":"1234"}}`,
+			want:    `{"SEARCHKEY1":{"id":"########"}}`,
+		},
+		{
+			name:    "Masked output is re-marshalled with sorted keys",
+			jsonStr: `{"b":"1","searchKey1":"x","a":"2"}`,
+			want:    `{"a":"2","b":"1","searchKey1":"########"}`,
+		},
+		{
+			name:    "Unmasked output without matching key keeps original formatting",
+			jsonStr: `{ "b" : "1", "a" : "2" }`,
+			want:    `{ "b" : "1", "a" : "2" }`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			masked := secret.Mask([]byte(tt.jsonStr), keys)
+			assert.Equal(t, tt.want, string(masked))
+		})
+	}
+}
+
+func TestMask_NoKeys(t *testing.T) {
+	jsonStr := []byte(`{"password":"1234","user":{"searchKey2":{"user":{"searchKey3":"1234","username":"user1"}}}}`)
+
+	t.Run("nil keys", func(t *testing.T) {
+		assert.Equal(t, jsonStr, secret.Mask(jsonStr, nil))
+	})
+
+	t.Run("empty keys", func(t *testing.T) {
+		assert.Equal(t, jsonStr, secret.Mask(jsonStr, []string{}))
+	})
+}
+
+func TestMask_NilData(t *testing.T) {
+	assert.Nil(t, secret.Mask(nil, []string{"password"}))
+}
