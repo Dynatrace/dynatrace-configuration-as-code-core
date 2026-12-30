@@ -21,23 +21,32 @@ import (
 	"strings"
 )
 
-const maskedValue = "########"
+const (
+	maskedValue    = "########"
+	nonJSONContent = `"NON-JSON CONTENT"`
+)
 
-var jsonKeysRegex = regexp.MustCompile(`"(\w+)"\s*:`)
+var jsonKeysRegex = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"\s*:`)
 
 // Mask replaces every string value below a JSON object key that contains one of keysToMask with "########".
-// Keys are matched case-insensitively. If no key matches, data is returned unchanged. Data containing a matching
+// Keys are matched case-insensitively and empty keys are ignored. If no key matches, data is returned unchanged. Data containing a matching
 // key that is not valid JSON is replaced by `"NON-JSON CONTENT"`, as it cannot be masked reliably.
 func Mask(data []byte, keysToMask []string) []byte {
-	if len(keysToMask) == 0 {
+	lowerKeysToMask := make([]string, 0, len(keysToMask))
+	for _, k := range keysToMask {
+		if k != "" {
+			lowerKeysToMask = append(lowerKeysToMask, strings.ToLower(k))
+		}
+	}
+	if len(lowerKeysToMask) == 0 {
 		return data
 	}
 
 	jsonKeys := getJsonKeys(string(data))
 	keysToSearch := make([]string, 0)
 	for _, k := range jsonKeys {
-		for _, kk := range keysToMask {
-			if strings.Contains(strings.ToLower(k), strings.ToLower(kk)) {
+		for _, kk := range lowerKeysToMask {
+			if strings.Contains(strings.ToLower(k), kk) {
 				keysToSearch = append(keysToSearch, kk)
 			}
 		}
@@ -54,14 +63,14 @@ func mask(jsonStr []byte, keysToSearch []string) []byte {
 	var data any
 	err := json.Unmarshal(jsonStr, &data)
 	if err != nil {
-		return []byte(`"NON-JSON CONTENT"`)
+		return []byte(nonJSONContent)
 	}
 
 	maskRecursive(data, keysToSearch)
 
 	maskedJson, err := json.Marshal(data)
 	if err != nil {
-		return jsonStr
+		return []byte(nonJSONContent)
 	}
 
 	return maskedJson
@@ -71,9 +80,7 @@ func getJsonKeys(json string) []string {
 	matches := jsonKeysRegex.FindAllStringSubmatch(json, -1)
 	jsonKeys := make([]string, len(matches))
 	for i, match := range matches {
-		if len(match) > 1 {
-			jsonKeys[i] = strings.Trim(match[1], `"`)
-		}
+		jsonKeys[i] = match[1]
 	}
 	return jsonKeys
 }

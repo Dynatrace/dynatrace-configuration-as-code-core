@@ -101,6 +101,11 @@ func TestMask(t *testing.T) {
 			want:    `"NON-JSON CONTENT"`,
 		},
 		{
+			name:    "Masking with truncated json",
+			jsonStr: `{"searchKey1": "1234", "username": `,
+			want:    `"NON-JSON CONTENT"`,
+		},
+		{
 			name:    "Invalid json without matching key is returned unchanged",
 			jsonStr: `{"username": `,
 			want:    `{"username": `,
@@ -162,6 +167,98 @@ func TestMask_NoKeys(t *testing.T) {
 	})
 }
 
+func TestMask_EmptyKeysAreIgnored(t *testing.T) {
+	t.Run("only empty keys", func(t *testing.T) {
+		jsonStr := []byte(`{"name":"n","password":"p"}`)
+		assert.Equal(t, jsonStr, secret.Mask(jsonStr, []string{""}))
+	})
+
+	t.Run("empty key next to a regular key", func(t *testing.T) {
+		masked := secret.Mask([]byte(`{"name":"n","password":"p"}`), []string{"", "password"})
+		assert.Equal(t, `{"name":"n","password":"########"}`, string(masked))
+	})
+}
+
 func TestMask_NilData(t *testing.T) {
 	assert.Nil(t, secret.Mask(nil, []string{"password"}))
+}
+
+func TestMask_KeysNotMatchingWordCharacters(t *testing.T) {
+	tests := []struct {
+		name    string
+		jsonStr string
+		keys    []string
+		want    string
+	}{
+		{
+			name:    "key with hyphen",
+			jsonStr: `{"api-token":"x","name":"n"}`,
+			keys:    []string{"token"},
+			want:    `{"api-token":"########","name":"n"}`,
+		},
+		{
+			name:    "key with dot",
+			jsonStr: `{"x.secret":"y"}`,
+			keys:    []string{"secret"},
+			want:    `{"x.secret":"########"}`,
+		},
+		{
+			name:    "key with space",
+			jsonStr: `{"my password":"y"}`,
+			keys:    []string{"password"},
+			want:    `{"my password":"########"}`,
+		},
+		{
+			name:    "key with escaped quote",
+			jsonStr: `{"a\"password":"y"}`,
+			keys:    []string{"password"},
+			want:    `{"a\"password":"########"}`,
+		},
+		{
+			name:    "string value followed by colon is not treated as key",
+			jsonStr: `{"name":"password: 1"}`,
+			keys:    []string{"password"},
+			want:    `{"name":"password: 1"}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, string(secret.Mask([]byte(tt.jsonStr), tt.keys)))
+		})
+	}
+}
+
+func TestMask_MixedCaseKeysToMask(t *testing.T) {
+	tests := []struct {
+		name    string
+		jsonStr string
+		keys    []string
+		want    string
+	}{
+		{
+			name:    "mixed-case key against different case in JSON",
+			jsonStr: `{"PublicAccess":"x"}`,
+			keys:    []string{"publicAccess"},
+			want:    `{"PublicAccess":"########"}`,
+		},
+		{
+			name:    "upper-case key against lower-case JSON key",
+			jsonStr: `{"user":{"password":"x","name":"n"}}`,
+			keys:    []string{"PASSWORD"},
+			want:    `{"user":{"name":"n","password":"########"}}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, string(secret.Mask([]byte(tt.jsonStr), tt.keys)))
+		})
+	}
+}
+
+func TestMask_DoesNotModifyKeysToMask(t *testing.T) {
+	keys := []string{"PassWord"}
+	secret.Mask([]byte(`{"password":"x"}`), keys)
+	assert.Equal(t, []string{"PassWord"}, keys)
 }
