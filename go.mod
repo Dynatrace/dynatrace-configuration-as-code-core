@@ -1,4 +1,4 @@
-go 1.27.3
+go 1.27.5
 
 module github.com/dynatrace/dynatrace-configuration-as-code-core
 
@@ -10,4 +10,4 @@ require (
 	golang.org/x/time v0.16.0
 )
 
-require go.yaml.in/yaml/v3 v3.0.5 // indirect
+require go.yaml.in/yaml/v3 v3.0.6 // indirect
