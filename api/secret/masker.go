@@ -29,6 +29,25 @@ const (
 	nonJSONContent = `"NON-JSON CONTENT"`
 )
 
+// DefaultKeysToMask are the keys that consumers of this package mask by default; pass them to Mask, or a copy extended
+// with further keys. As Mask matches keys as case-insensitive substrings, longer variants such as "apiToken" or
+// "clientSecret" are already covered by shorter entries and are not listed.
+var DefaultKeysToMask = []string{
+	"access",
+	"applicationId",
+	"certStoreId",
+	"certificate",
+	"credential",
+	"directoryId",
+	"key",
+	"password",
+	"policyArns",
+	"roleArn",
+	"secret",
+	"token",
+	"webhook",
+}
+
 var jsonKeysRegex = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"\s*:`)
 
 // Mask replaces every string value below a JSON object key that contains one of keysToMask with "########".

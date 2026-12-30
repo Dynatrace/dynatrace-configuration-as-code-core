@@ -192,6 +192,33 @@ func TestMask(t *testing.T) {
 	}
 }
 
+func TestMask_DefaultKeys(t *testing.T) {
+	masked := []string{
+		"access", "credential", "publicAccess",
+		"apiKey", "apiToken", "applicationId", "authToken", "authorizationToken", "certStoreId", "certificate",
+		"certificateFormat", "clientSecret", "client_secret", "directoryId", "key", "password", "roleArn", "secretKey",
+		"secretUrl", "secretValue", "serviceApiKey", "signingSecret", "tenantToken", "token", "webhook",
+	}
+	for _, key := range masked {
+		t.Run(key+" is masked", func(t *testing.T) {
+			payload := fmt.Sprintf(`{%q:"value"}`, key)
+			assert.Equal(t, fmt.Sprintf(`{%q:"########"}`, key), string(secret.Mask([]byte(payload), secret.DefaultKeysToMask)))
+		})
+	}
+
+	t.Run("policyArns is masked", func(t *testing.T) {
+		payload := []byte(`{"policyArns":["arn:a","arn:b"]}`)
+		assert.Equal(t, `{"policyArns":["########","########"]}`, string(secret.Mask(payload, secret.DefaultKeysToMask)))
+	})
+
+	for _, key := range []string{"url", "user", "name"} {
+		t.Run(key+" is not masked", func(t *testing.T) {
+			payload := []byte(fmt.Sprintf(`{%q:"value"}`, key))
+			assert.Equal(t, payload, secret.Mask(payload, secret.DefaultKeysToMask))
+		})
+	}
+}
+
 func TestMask_NoKeys(t *testing.T) {
 	jsonStr := []byte(`{"password":"1234","user":{"searchKey2":{"user":{"searchKey3":"1234","username":"user1"}}}}`)
 
