@@ -15,6 +15,8 @@
 package secret_test
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -78,12 +80,12 @@ func TestMask(t *testing.T) {
 		{
 			name:    "Masking strings in nested arrays and objects below a matching key",
 			jsonStr: `{"searchKey1":[["a",1],[{"x":"b","n":true,"z":null}]]}`,
-			want:    `{"searchKey1":[["########",1],[{"n":true,"x":"########","z":null}]]}`,
+			want:    `{"searchKey1":[["########",1],[{"x":"########","n":true,"z":null}]]}`,
 		},
 		{
 			name:    "Masking strings in arrays of an object below a matching key",
 			jsonStr: `{"searchKey1":{"list":["a","b"],"id":"c"}}`,
-			want:    `{"searchKey1":{"id":"########","list":["########","########"]}}`,
+			want:    `{"searchKey1":{"list":["########","########"],"id":"########"}}`,
 		},
 		{
 			name:    "Masking primitive json",
@@ -136,9 +138,44 @@ func TestMask(t *testing.T) {
 			want:    `{"SEARCHKEY1":{"id":"########"}}`,
 		},
 		{
-			name:    "Masked output is re-marshalled with sorted keys",
+			name:    "Masked output keeps key order",
 			jsonStr: `{"b":"1","searchKey1":"x","a":"2"}`,
-			want:    `{"a":"2","b":"1","searchKey1":"########"}`,
+			want:    `{"b":"1","searchKey1":"########","a":"2"}`,
+		},
+		{
+			name:    "Masked output keeps duplicate keys",
+			jsonStr: `{"searchKey1":"a","name":"n","searchKey1":"b"}`,
+			want:    `{"searchKey1":"########","name":"n","searchKey1":"########"}`,
+		},
+		{
+			name:    "Masked output keeps escape sequences in unmasked strings",
+			jsonStr: `{"searchKey1":"x","name":"a\"b\u00e9"}`,
+			want:    `{"searchKey1":"########","name":"a\"b\u00e9"}`,
+		},
+		{
+			name:    "Masked output keeps large integers",
+			jsonStr: `{"searchKey1":"x","id":12345678901234567890}`,
+			want:    `{"searchKey1":"########","id":12345678901234567890}`,
+		},
+		{
+			name:    "Masked output keeps number literals",
+			jsonStr: `{"searchKey1":"x","a":1.10,"b":1e3,"c":-0}`,
+			want:    `{"searchKey1":"########","a":1.10,"b":1e3,"c":-0}`,
+		},
+		{
+			name:    "Numbers below a matching key are kept unmasked",
+			jsonStr: `{"searchKey1":[1.50,"s"]}`,
+			want:    `{"searchKey1":[1.50,"########"]}`,
+		},
+		{
+			name:    "Masked output keeps HTML characters",
+			jsonStr: `{"searchKey1":"x","url":"<a&b>"}`,
+			want:    `{"searchKey1":"########","url":"<a&b>"}`,
+		},
+		{
+			name:    "Masking with trailing data after json",
+			jsonStr: `{"searchKey1":"x"} {}`,
+			want:    `"NON-JSON CONTENT"`,
 		},
 		{
 			name:    "Unmasked output without matching key keeps original formatting",
@@ -177,6 +214,11 @@ func TestMask_EmptyKeysAreIgnored(t *testing.T) {
 		masked := secret.Mask([]byte(`{"name":"n","password":"p"}`), []string{"", "password"})
 		assert.Equal(t, `{"name":"n","password":"########"}`, string(masked))
 	})
+}
+
+func TestMask_InvalidUTF8IsStillMasked(t *testing.T) {
+	masked := string(secret.Mask([]byte("{\"password\":\"x\",\"name\":\"\xff\"}"), []string{"password"}))
+	assert.Contains(t, masked, `"password":"########"`)
 }
 
 func TestMask_NilData(t *testing.T) {
@@ -246,7 +288,7 @@ func TestMask_MixedCaseKeysToMask(t *testing.T) {
 			name:    "upper-case key against lower-case JSON key",
 			jsonStr: `{"user":{"password":"x","name":"n"}}`,
 			keys:    []string{"PASSWORD"},
-			want:    `{"user":{"name":"n","password":"########"}}`,
+			want:    `{"user":{"password":"########","name":"n"}}`,
 		},
 	}
 
@@ -261,4 +303,35 @@ func TestMask_DoesNotModifyKeysToMask(t *testing.T) {
 	keys := []string{"PassWord"}
 	secret.Mask([]byte(`{"password":"x"}`), keys)
 	assert.Equal(t, []string{"PassWord"}, keys)
+}
+
+func BenchmarkMask(b *testing.B) {
+	keys := []string{"access", "credential", "key", "password", "secret", "token", "publicAccess"}
+
+	buildPayload := func(object string) []byte {
+		var sb strings.Builder
+		sb.WriteString("[")
+		for i := range 5000 {
+			if i > 0 {
+				sb.WriteString(",")
+			}
+			fmt.Fprintf(&sb, object, i)
+		}
+		sb.WriteString("]")
+		return []byte(sb.String())
+	}
+
+	payloads := map[string][]byte{
+		"matching":     buildPayload(`{"id":%d,"apiKey":"abc","displayName":"name","nested":{"token":"def","enabled":true}}`),
+		"non-matching": buildPayload(`{"id":%d,"name":"abc","displayName":"name","nested":{"value":"def","enabled":true}}`),
+	}
+
+	for name, payload := range payloads {
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				secret.Mask(payload, keys)
+			}
+		})
+	}
 }

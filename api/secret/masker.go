@@ -16,7 +16,10 @@
 package secret
 
 import (
-	"encoding/json"
+	"bytes"
+	"encoding/json/jsontext"
+	"errors"
+	"io"
 	"regexp"
 	"strings"
 )
@@ -42,81 +45,107 @@ func Mask(data []byte, keysToMask []string) []byte {
 		return data
 	}
 
-	jsonKeys := getJsonKeys(string(data))
-	keysToSearch := make([]string, 0)
-	for _, k := range jsonKeys {
-		for _, kk := range lowerKeysToMask {
-			if strings.Contains(strings.ToLower(k), kk) {
-				keysToSearch = append(keysToSearch, kk)
-			}
-		}
-	}
-
-	if len(keysToSearch) == 0 {
+	if !containsMaskedKey(data, lowerKeysToMask) {
 		return data
 	}
 
-	return mask(data, keysToSearch)
+	return mask(data, lowerKeysToMask)
 }
 
-func mask(jsonStr []byte, keysToSearch []string) []byte {
-	var data any
-	err := json.Unmarshal(jsonStr, &data)
-	if err != nil {
+func mask(payload []byte, lowerKeys []string) []byte {
+	// Duplicate names and invalid UTF-8 are allowed so that any payload encoding/json accepts can be masked.
+	opts := []jsontext.Options{
+		jsontext.AllowDuplicateNames(true),
+		jsontext.AllowInvalidUTF8(true),
+		jsontext.PreserveRawStrings(true),
+	}
+	dec := jsontext.NewDecoder(bytes.NewReader(payload), opts...)
+	var buf bytes.Buffer
+	enc := jsontext.NewEncoder(&buf, opts...)
+
+	if err := copyMasked(dec, enc, lowerKeys, false); err != nil {
 		return []byte(nonJSONContent)
 	}
-
-	maskRecursive(data, keysToSearch)
-
-	maskedJson, err := json.Marshal(data)
-	if err != nil {
+	if _, err := dec.ReadToken(); !errors.Is(err, io.EOF) {
 		return []byte(nonJSONContent)
 	}
-
-	return maskedJson
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n"))
 }
 
-func getJsonKeys(json string) []string {
-	matches := jsonKeysRegex.FindAllStringSubmatch(json, -1)
-	jsonKeys := make([]string, len(matches))
-	for i, match := range matches {
-		jsonKeys[i] = match[1]
-	}
-	return jsonKeys
-}
-
-func maskRecursive(data any, keys []string) {
-	switch v := data.(type) {
-	case map[string]any:
-	checkKeys:
-		for k, val := range v {
-			for _, key := range keys {
-				if strings.Contains(strings.ToLower(k), key) {
-					v[k] = maskAllStringValues(val)
-					continue checkKeys
-				}
+// copyMasked copies the next JSON value from dec to enc, replacing all strings with maskedValue if masking is set or
+// they are below an object name matching one of lowerKeys.
+func copyMasked(dec *jsontext.Decoder, enc *jsontext.Encoder, lowerKeys []string, masking bool) error {
+	switch dec.PeekKind() {
+	case jsontext.KindBeginObject:
+		return copyContainer(dec, enc, '}', func() error {
+			name, err := dec.ReadToken()
+			if err != nil {
+				return err
 			}
-			maskRecursive(val, keys)
+			if err := enc.WriteToken(name); err != nil {
+				return err
+			}
+			return copyMasked(dec, enc, lowerKeys, masking || matchesAny(name.String(), lowerKeys))
+		})
+	case jsontext.KindBeginArray:
+		return copyContainer(dec, enc, ']', func() error {
+			return copyMasked(dec, enc, lowerKeys, masking)
+		})
+	case jsontext.KindString:
+		if masking {
+			if err := dec.SkipValue(); err != nil {
+				return err
+			}
+			return enc.WriteToken(jsontext.String(maskedValue))
 		}
-	case []any:
-		for i := range v {
-			maskRecursive(v[i], keys)
+	}
+
+	v, err := dec.ReadValue()
+	if err != nil {
+		return err
+	}
+	return enc.WriteValue(v)
+}
+
+func copyContainer(dec *jsontext.Decoder, enc *jsontext.Encoder, end jsontext.Kind, copyMember func() error) error {
+	begin, err := dec.ReadToken()
+	if err != nil {
+		return err
+	}
+	if err := enc.WriteToken(begin); err != nil {
+		return err
+	}
+	for dec.PeekKind() != end {
+		if err := copyMember(); err != nil {
+			return err
 		}
+	}
+	endToken, err := dec.ReadToken()
+	if err != nil {
+		return err
+	}
+	return enc.WriteToken(endToken)
+}
+
+func containsMaskedKey(data []byte, lowerKeys []string) bool {
+	for rest := data; ; {
+		loc := jsonKeysRegex.FindSubmatchIndex(rest)
+		if loc == nil {
+			return false
+		}
+		if matchesAny(string(rest[loc[2]:loc[3]]), lowerKeys) {
+			return true
+		}
+		rest = rest[loc[1]:]
 	}
 }
 
-func maskAllStringValues(data any) any {
-	switch v := data.(type) {
-	case string:
-		data = maskedValue
-	case map[string]any:
-		for k, val := range v {
-			v[k] = maskAllStringValues(val)
-		}
-	case []any:
-		for i := range v {
-			v[i] = maskAllStringValues(v[i])
+func matchesAny(key string, lowerKeys []string) bool {
+	lowerKey := strings.ToLower(key)
+	for _, k := range lowerKeys {
+		if strings.Contains(lowerKey, k) {
+			return true
 		}
 	}
-	return data
+	return false
 }
